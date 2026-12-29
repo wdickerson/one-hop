@@ -105,3 +105,66 @@ Changing the month dropdown should automatically fire off all necessary backend 
 A CloudFormation template is included in the infrastructure directory to deploy this app to https://onehop.littleapp.io
 
 A push to github triggers codepipeline to deploy the frontend and/or backend as needed.
+
+## Version 11
+
+Implement a frontend "search" that shows potential airports once the user has typed three letters. Search on airport code, airport name, and city name.
+
+## Version 12
+
+Use the iso-country, iso-region, and municipality to create a readable location property in data/airports.json. Ie, SMF should be Sacramento, California, USA.
+
+Change the script that generates airports.json from our_airports.csv to accomplish this. Do all of this in the pre-processing script; no iso data lookups at runtime.
+
+Use only airports which our_airports.csv as having scheduled service (stricter requirement than before; this should eliminate a lot of airports.)
+
+## Version 13
+
+Keep the airport input and the month input in the same box (no gap between), but add some visiual distinction between them
+
+Add custom styling to the month dropdown, so it matcher the other styling
+
+Put selected airport pills in a row below the input, and make them a little smaller
+
+Instead of: "237 destinations · June 2027 · 7-day sample. Some routes could not be mapped."
+
+Say "237 nonstop destinations" if only one airport is selected. Say "237 common nonstop destinations" if more than one airport selected
+
+Add a "One Hop" logo and an "About" link. The about link opens a pop up that doesn't cover the entire app. It describes the app concisely.
+
+Add a very small and subtle overlay to the bottom center of the map that says "Created by William Dickerson
+| littleapp.io" Look at menu.littleapp.io (online) and make it as similar as possible. Use the fontawesome icons for linkedin and github
+
+## Version 14
+
+Move the One Hop logo and "About" link to the top right, so the input area can move up. The One Hop logo and "About" link should be in the same overlay section (no space between)
+
+When airports are selected, they should appear on a row at the bottom of the input area (within the white background). The status and destination count should appear on the far right of this row. The airport pills should scroll horizontally when they reach a certain length.
+
+"Airport or city" placeholder text should say "Select two or more airpots to see common destinations"
+
+"One Hop" next to the logo should disappear below a certain screen width, and the About link should wrap right below the logo at the same time.
+
+## Version 15
+
+Make the input area (no airport selected) and the One Hop logo area the same height. Split the difference between them.
+
+Make the Created By footer overlay a little bigger.
+
+Make the selected airport row and pills a little smaller.
+
+## Version 16
+
+Change the default zoom to be zoomed in one more notch. Change placeholder text to "Select one or more airports..."
+
+Make "About" link smaller when it shifts to the narrow screen view
+
+## Version 17
+
+Cache route lookups in the existing CloudFront distribution. Key the cache on airport code and month only, not the year or sample date. If the calendar shifts while a result is cached, keep using it until it expires.
+
+On a cache hit, return the result without calling API Gateway, Lambda, or AeroDataBox. On a cache miss, use the existing backend lookup, which makes one AeroDataBox call.
+
+Set the CloudFront TTL to seven days (604,800 seconds) for successful responses, including empty results. Do not cache errors or serve expired results.
+
+Do not add DynamoDB or any other cache service.

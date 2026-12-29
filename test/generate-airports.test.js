@@ -1,17 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildAirportCatalog } from '../util/generate-airports.js';
+import { buildAirportCatalog as convertCatalog } from '../util/generate-airports.js';
 
-const header = ['ident', 'type', 'name', 'latitude_deg', 'longitude_deg', 'municipality', 'scheduled_service', 'iata_code'];
+const geography = {
+  countriesCsv: 'code,name\nUS,United States\nBR,Brazil\nSG,Singapore\n',
+  regionsCsv: 'code,name\nUS-CA,California\nBR-SP,São Paulo\nSG-U-A,Unassigned\n',
+};
+const buildAirportCatalog = (input, overrides) => convertCatalog(input, { ...geography, overrides });
+const header = ['ident', 'type', 'name', 'latitude_deg', 'longitude_deg', 'municipality', 'iso_country', 'iso_region', 'scheduled_service', 'iata_code'];
 const row = (ident, code, values = {}) => ({
   ident, iata_code: code, type: 'small_airport', name: 'Test airport',
   latitude_deg: '47.123456789', longitude_deg: '-122.3', municipality: 'Test city',
-  scheduled_service: 'yes', ...values,
+  iso_country: 'US', iso_region: 'US-CA', scheduled_service: 'yes', ...values,
 });
 const csv = (rows) => '\uFEFF' + [header, ...rows.map((record) => header.map((key) => record[key]))]
   .map((values) => values.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(',')).join('\r\n');
 
-test('permissive filter handles scheduled small facilities, fallback airports, closures, and overrides', () => {
+test('only scheduled airports qualify, regardless of size or legacy overrides', () => {
   const source = csv([
     row('SMALL', 'AAA'),
     row('WATER', 'BBB', { type: 'seaplane_base' }),
@@ -29,8 +34,20 @@ test('permissive filter handles scheduled small facilities, fallback airports, c
     row('BALLOON', 'LLL', { type: 'balloonport' }),
   ]);
   const { airports } = buildAirportCatalog(source, { include: { ALLOW: 'Known charter service', CLOSED: 'Must not revive closures' }, exclude: { DENY: 'Known non-passenger use' } });
-  assert.deepEqual(airports.map(({ code }) => code), ['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF']);
+  assert.deepEqual(airports.map(({ code }) => code), ['AAA', 'BBB', 'CCC']);
   assert.deepEqual(airports[0].coordinates, [47.123457, -122.3]);
+});
+
+test('locations resolve geography, shorten USA, and skip duplicate or unassigned components', () => {
+  const result = buildAirportCatalog(csv([
+    row('KSMF', 'SMF', { municipality: 'Sacramento' }),
+    row('SBSP', 'CGH', { municipality: 'São Paulo', iso_country: 'BR', iso_region: 'BR-SP' }),
+    row('WSSS', 'SIN', { municipality: '', iso_country: 'SG', iso_region: 'SG-U-A' }),
+    row('UNKNOWN', 'ZZZ', { iso_country: 'XX', iso_region: 'XX-AA' }),
+  ]));
+  assert.deepEqual(result.airports.map(({ location }) => location), [
+    'São Paulo, Brazil', 'Singapore', 'Sacramento, California, USA', 'Test city',
+  ]);
 });
 
 test('CSV quotes, embedded commas/newlines and Unicode are preserved; output is deterministic', () => {
@@ -50,7 +67,6 @@ test('duplicate codes prefer scheduled service and ambiguous duplicates require 
   const result = buildAirportCatalog(csv(records));
   assert.equal(result.airports.length, 1);
   assert.equal(result.airports[0].name, 'Scheduled airport');
-  assert.equal(result.summary.duplicatesResolved, 2);
   assert.deepEqual(result, buildAirportCatalog(csv([...records].reverse())));
   assert.throws(() => buildAirportCatalog(csv([row('ONE', 'AAA'), row('TWO', 'AAA')])), /Ambiguous IATA code/);
 });

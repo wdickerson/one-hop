@@ -47,12 +47,7 @@ export function createRouteSession({ month, load = fetchRoutes, onUpdate }) {
     else if (loading.length) message = `Loading ${loading.map(({ airport }) => airport.code).join(', ')} routes…`;
     else if (idle.length) message = `Click ${idle.map(({ airport }) => airport.code).join(', ')} to load ${months[month - 1]} routes.`;
     else if (ready) {
-      const { window } = results[0];
-      const label = `${months[month - 1]} ${window.year}${window.period === 'historical' ? ' · historical' : ''} · 7-day sample`;
-      message = destinations.length
-        ? `${destinations.length} ${origins.length > 1 ? 'shared ' : ''}destination${destinations.length === 1 ? '' : 's'} · ${label}`
-        : `No ${origins.length > 1 ? 'shared ' : ''}destinations returned · ${label}`;
-      if (results.some((result) => result.unmappedRoutes > 0)) message += '. Some routes could not be mapped.';
+      message = `${destinations.length} ${origins.length > 1 ? 'common ' : ''}nonstop destination${destinations.length === 1 ? '' : 's'}`;
     }
     return {
       origins, destinations, message, month, busy: loading.length > 0,
@@ -101,15 +96,13 @@ export function createRouteSession({ month, load = fetchRoutes, onUpdate }) {
     try {
       const result = await load(code, requestedMonth, { signal: controller.signal });
       if (!current()) return;
-      // A tab can remain open while the backend's inferred year changes. Never
-      // intersect historical routes from one year with future routes from another.
-      for (const other of entries.values()) {
-        if (other !== entry && other.result && other.result.window.year !== result.window.year) {
-          other.controller?.abort();
-          other.result = null;
-          other.state = 'idle';
-        }
+      if (result.unmappedRoutes > 0) {
+        console.warn('Some routes could not be mapped.', {
+          origin: code, date: result.window.dateLocal,
+          count: result.unmappedRoutes, destinations: result.unmappedDestinations ?? [],
+        });
       }
+      // Edge entries are keyed by origin and month, so their inferred years can differ.
       entry.result = result;
       entry.state = 'ready';
     } catch (error) {

@@ -1,10 +1,23 @@
 import 'leaflet/dist/leaflet.css';
 import './style.css';
+import { faGithub, faLinkedin } from '@fortawesome/free-brands-svg-icons';
 import { initAirportPicker } from './airportPicker.js';
 import { createAirportMap } from './map.js';
 import { initMonthPicker } from './travelMonth.js';
 import { createRouteSession } from './routeSession.js';
 import { createOriginColors } from './routeGeometry.js';
+
+for (const [id, { icon: [width, height, , , pathData] }] of [['credit-github', faGithub], ['credit-linkedin', faLinkedin]]) {
+	const ns = 'http://www.w3.org/2000/svg';
+	const svg = document.createElementNS(ns, 'svg');
+	svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+	svg.setAttribute('aria-hidden', 'true');
+	const path = document.createElementNS(ns, 'path');
+	path.setAttribute('fill', 'currentColor');
+	path.setAttribute('d', pathData);
+	svg.append(path);
+	document.getElementById(id).append(svg);
+}
 
 const monthSelect = document.querySelector('#travel-month');
 const getMonth = initMonthPicker(monthSelect);

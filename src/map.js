@@ -50,9 +50,9 @@ export function createAirportMap(container, { colorFor = () => '#2563eb', onOrig
   const routes = L.layerGroup().addTo(map);
   const destinationMarkers = L.layerGroup().addTo(map);
   let lastBounds = '';
-  const reset = () => map.setView([25, -25], 2, { animate: false });
+  const reset = () => map.setView([25, -25], 3, { animate: false });
   const fit = (bounds) => map.fitBounds(bounds, {
-    paddingTopLeft: [28, 100], paddingBottomRight: [28, 32], maxZoom: 7, animate: false,
+    paddingTopLeft: [28, 118], paddingBottomRight: [28, 38], maxZoom: 7, animate: false,
   });
   reset();
 
@@ -69,7 +69,7 @@ export function createAirportMap(container, { colorFor = () => '#2563eb', onOrig
       }
     }
     const bounds = L.latLngBounds([]);
-    for (const { code, city } of origins) {
+    for (const { code, city, location } of origins) {
       const coordinates = positions.get(code);
       const destination = destinationsByCode.get(code);
       const isDestination = Boolean(destination);
@@ -97,7 +97,7 @@ export function createAirportMap(container, { colorFor = () => '#2563eb', onOrig
         if (marker.getPopup()) marker.closePopup().unbindPopup();
         if (!marker.getTooltip()) {
           const tooltip = document.createElement('span');
-          tooltip.textContent = [code, city].filter(Boolean).join(' · ');
+          tooltip.textContent = [code, location || city].filter(Boolean).join(' · ');
           marker.bindTooltip(tooltip, { direction: 'bottom', offset: [0, 7] });
         }
       }

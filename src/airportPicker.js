@@ -1,7 +1,7 @@
-import { findAirport } from './airports.js';
+import { searchAirports } from './airportSearch.js';
 
 export function initAirportPicker({
-  root = document, onSelectionChange, lookup = findAirport,
+  root = document, onSelectionChange, search = searchAirports,
   onAirportActivate = () => {}, colorFor = () => '#2563eb',
 }) {
   const input = root.querySelector('#airport-code');
@@ -9,7 +9,8 @@ export function initAirportPicker({
   const pills = root.querySelector('#airport-pills');
   const status = root.querySelector('#airport-status');
   const selected = new Map();
-  let suggestion;
+  let suggestions = [];
+  let active = -1;
 
   function message(text, visible = false) {
     status.textContent = text;
@@ -17,7 +18,8 @@ export function initAirportPicker({
   }
 
   function dismiss() {
-    suggestion = undefined;
+    suggestions = [];
+    active = -1;
     options.replaceChildren();
     options.hidden = true;
     input.setAttribute('aria-expanded', 'false');
@@ -25,41 +27,50 @@ export function initAirportPicker({
     message('');
   }
 
-  function showSuggestion(airport) {
-    suggestion = airport;
-    const option = root.createElement('li');
-    option.id = 'airport-match';
-    option.setAttribute('role', 'option');
+  function setActive(index, scroll = false) {
+    options.children[active]?.setAttribute('aria-selected', 'false');
+    active = index;
+    const option = options.children[active];
     option.setAttribute('aria-selected', 'true');
-    const badge = root.createElement('strong');
-    badge.textContent = airport.code;
-    const description = root.createElement('span');
-    description.textContent = [airport.city, airport.name].filter(Boolean).join(' — ');
-    option.append(badge, description);
-    // Retain combobox focus until a mouse or touch-generated click selects the option.
-    option.addEventListener('mousedown', (event) => event.preventDefault());
-    option.addEventListener('click', acceptSuggestion);
-    options.append(option);
+    input.setAttribute('aria-activedescendant', option.id);
+    if (scroll) option.scrollIntoView({ block: 'nearest' });
+  }
+
+  function showSuggestions(matches) {
+    suggestions = matches;
+    for (const airport of matches) {
+      const option = root.createElement('li');
+      option.id = `airport-match-${airport.code}`;
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', 'false');
+      const badge = root.createElement('strong');
+      badge.textContent = airport.code;
+      const description = root.createElement('span');
+      description.textContent = [airport.location || airport.city, airport.name].filter(Boolean).join(' — ');
+      option.append(badge, description);
+      // Retain combobox focus until a mouse or touch-generated click selects the option.
+      option.addEventListener('mousedown', (event) => event.preventDefault());
+      option.addEventListener('click', () => acceptSuggestion(airport));
+      options.append(option);
+    }
     options.hidden = false;
     input.setAttribute('aria-expanded', 'true');
-    input.setAttribute('aria-activedescendant', option.id);
-    message('');
+    setActive(0);
+    message(`${matches.length} airport ${matches.length === 1 ? 'suggestion' : 'suggestions'} shown.`);
   }
 
   function updateSuggestion() {
     dismiss();
-    const code = input.value.trim().toUpperCase();
-    if (!/^[A-Z]{3}$/.test(code)) {
-      if (code.length === 3) message('Enter a three-letter airport code.', true);
-      return;
-    }
+    const query = input.value.trim();
+    if ((query.match(/[\p{L}\p{N}]/gu)?.length ?? 0) < 3) return;
+    const code = query.toUpperCase();
     if (selected.has(code)) {
       message(`${code} is already selected.`, true);
       return;
     }
-    const airport = lookup(code);
-    if (airport) showSuggestion(airport);
-    else message(`Airport not supported: ${code}.`, true);
+    const matches = search(query, new Set(selected.keys()));
+    if (matches.length) showSuggestions(matches);
+    else message('No matching airports.', true);
   }
 
   function renderSelection() {
@@ -96,9 +107,8 @@ export function initAirportPicker({
     onSelectionChange([...selected.values()]);
   }
 
-  function acceptSuggestion() {
-    if (!suggestion) return;
-    const airport = suggestion;
+  function acceptSuggestion(airport) {
+    if (!airport || selected.has(airport.code)) return;
     selected.set(airport.code, airport);
     input.value = '';
     dismiss();
@@ -115,15 +125,22 @@ export function initAirportPicker({
   input.addEventListener('blur', dismiss);
   input.addEventListener('keydown', (event) => {
     if (event.isComposing) return;
-    if (event.key === 'Enter' && suggestion) {
+    if (event.key === 'Enter' && suggestions[active]) {
       event.preventDefault();
-      acceptSuggestion();
+      acceptSuggestion(suggestions[active]);
     } else if (event.key === 'Escape') {
       event.preventDefault();
       dismiss();
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      if (!suggestion) updateSuggestion();
-      event.preventDefault();
+      const wasOpen = suggestions.length > 0;
+      if (!wasOpen) updateSuggestion();
+      if (suggestions.length) {
+        event.preventDefault();
+        const delta = event.key === 'ArrowDown' ? 1 : -1;
+        const next = wasOpen ? (active + delta + suggestions.length) % suggestions.length
+          : delta > 0 ? 0 : suggestions.length - 1;
+        setActive(next, true);
+      }
     }
   });
   root.querySelector('#airport-bar').addEventListener('click', (event) => {

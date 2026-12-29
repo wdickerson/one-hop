@@ -4,18 +4,19 @@ import test from 'node:test';
 import { Window } from 'happy-dom';
 import { initAirportPicker } from '../src/airportPicker.js';
 import { findAirport } from '../src/airports.js';
+import { searchAirports } from '../src/airportSearch.js';
 import { initMonthPicker } from '../src/travelMonth.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
-function setup(t, lookup) {
+function setup(t, search) {
   const window = new Window();
   const root = window.document;
   root.documentElement.innerHTML = html;
   const fetchMock = t.mock.method(globalThis, 'fetch', () => { throw new Error('Airport selection must not use the network.'); });
   const onSelectionChange = t.mock.fn();
   const onAirportActivate = t.mock.fn();
-  initAirportPicker({ root, lookup, onSelectionChange, onAirportActivate });
+  initAirportPicker({ root, search, onSelectionChange, onAirportActivate });
   initMonthPicker(root.querySelector('#travel-month'));
   t.after(() => window.close());
   t.after(() => assert.equal(fetchMock.mock.calls.length, 0));
@@ -29,15 +30,15 @@ function setup(t, lookup) {
   };
 }
 
-test('lookup is immediate and offline; airport changes preserve the selected month', (t) => {
-  const lookup = t.mock.fn(findAirport);
-  const ui = setup(t, lookup);
+test('search starts at three characters and stays offline; airport changes preserve the selected month', (t) => {
+  const search = t.mock.fn(searchAirports);
+  const ui = setup(t, search);
   ui.type('l'); ui.type('lh');
-  assert.equal(lookup.mock.calls.length, 0);
+  assert.equal(search.mock.calls.length, 0);
   ui.type('lhr');
   assert.equal(ui.onAirportActivate.mock.calls.length, 0);
-  assert.equal(lookup.mock.calls.length, 1);
-  assert.equal(lookup.mock.calls[0].arguments[0], 'LHR');
+  assert.equal(search.mock.calls.length, 1);
+  assert.equal(search.mock.calls[0].arguments[0], 'lhr');
   assert.equal(ui.input.getAttribute('aria-expanded'), 'true');
   assert.equal(ui.input.hasAttribute('aria-busy'), false);
   ui.key('Enter');
@@ -46,7 +47,7 @@ test('lookup is immediate and offline; airport changes preserve the selected mon
   assert.deepEqual(ui.onSelectionChange.mock.calls[0].arguments[0], [findAirport('LHR')]);
   ui.type('LHR');
   assert.match(ui.status.textContent, /already selected/);
-  assert.equal(lookup.mock.calls.length, 1);
+  assert.equal(search.mock.calls.length, 1);
   assert.equal(ui.onAirportActivate.mock.calls.length, 1);
   ui.type('');
   const month = ui.root.querySelector('#travel-month');
@@ -79,19 +80,39 @@ test('Escape, arrow keys, blur, and text composition manage the local suggestion
   assert.match(ui.root.querySelector('#airport-options').textContent, /SEA/);
 });
 
-test('unknown and non-passenger codes are rejected locally; selection works by click', (t) => {
+test('no matches do not trigger lookup; clicking the second result selects that airport', (t) => {
+  const ui = setup(t, (query) => query === 'lon' ? ['LHR', 'LGW'].map(findAirport) : []);
+  ui.type('qqqqqq');
+  assert.equal(ui.status.textContent, 'No matching airports.');
+  assert.equal(ui.root.querySelector('#airport-options').hidden, true);
+  ui.key('Enter');
+  assert.equal(ui.onAirportActivate.mock.calls.length, 0);
+  ui.type('lon');
+  assert.equal(ui.input.getAttribute('aria-activedescendant'), 'airport-match-LHR');
+  ui.root.querySelector('#airport-match-LGW').click();
+  assert.deepEqual(ui.onAirportActivate.mock.calls[0].arguments, [findAirport('LGW')]);
+});
+
+test('arrow keys navigate search results and Enter selects the active airport', (t) => {
+  const ui = setup(t, () => ['LHR', 'LGW'].map(findAirport));
+  ui.type('London');
+  ui.key('ArrowDown');
+  assert.equal(ui.input.getAttribute('aria-activedescendant'), 'airport-match-LGW');
+  assert.equal(ui.root.querySelector('#airport-match-LHR').getAttribute('aria-selected'), 'false');
+  ui.key('ArrowUp');
+  assert.equal(ui.input.getAttribute('aria-activedescendant'), 'airport-match-LHR');
+  ui.key('ArrowDown');
+  ui.key('Enter');
+  assert.deepEqual(ui.onSelectionChange.mock.calls.at(-1).arguments[0], [findAirport('LGW')]);
+});
+
+test('selected airports are excluded from city suggestions', (t) => {
   const ui = setup(t);
-  for (const code of ['QQQ', 'AAB', 'RND', 'NYC']) {
-    ui.type(code);
-    assert.equal(ui.status.textContent, `Airport not supported: ${code}.`);
-    assert.equal(ui.root.querySelector('#airport-options').hidden, true);
-    ui.key('Enter');
-    assert.equal(ui.onSelectionChange.mock.calls.length, 0);
-  }
-  ui.type('S3A');
-  assert.equal(ui.status.textContent, 'Enter a three-letter airport code.');
   ui.type('LHR');
-  ui.root.querySelector('[role="option"]').click();
-  assert.equal(ui.onAirportActivate.mock.calls.length, 1);
-  assert.deepEqual(ui.onSelectionChange.mock.calls.at(-1).arguments[0], [findAirport('LHR')]);
+  ui.key('Enter');
+  ui.type('London');
+  assert.equal(ui.root.querySelector('#airport-match-LHR'), null);
+  assert.ok(ui.root.querySelectorAll('[role="option"]').length > 0);
+  ui.type('SMF');
+  assert.match(ui.root.querySelector('#airport-match-SMF').textContent, /Sacramento, California, USA/);
 });

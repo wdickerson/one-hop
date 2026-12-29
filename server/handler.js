@@ -1,10 +1,12 @@
 import { AERODATABOX_URL, createRouteLookup, RouteError } from './routes.js';
 import { findAirport } from '../src/airports.js';
 
-function response(statusCode, body) {
+const routeCacheControl = 'public, max-age=0, s-maxage=604800, stale-if-error=0';
+
+function response(statusCode, body, cacheControl = 'no-store') {
   return {
     statusCode,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': cacheControl },
     body: JSON.stringify(body),
   };
 }
@@ -26,7 +28,7 @@ function normalizeAirport(data, code) {
 }
 
 // Shared by the local server and a future API Gateway / Lambda deployment.
-// No cache or automatic retries. Each route lookup requests one seven-day summary.
+// CloudFront caches successful route responses; Lambda makes one call on a miss.
 export function createHandler({
   apiKey = process.env.ADB_API_KEY, fetchImpl = fetch, timeoutMs = 8000,
   routeTimeoutMs = 90000, requestIntervalMs = 250, now = () => new Date(),
@@ -51,7 +53,7 @@ export function createHandler({
       }
       if (!apiKey) return response(503, { error: 'Flight lookup is not configured.' });
       try {
-        return response(200, await lookupRoutes(code, Number(query.get('month')), event.signal));
+        return response(200, await lookupRoutes(code, Number(query.get('month')), event.signal), routeCacheControl);
       } catch (error) {
         return response(error instanceof RouteError ? error.statusCode : 502, {
           error: error instanceof RouteError ? error.message : 'Flight lookup failed. Click the airport to try again.',

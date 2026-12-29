@@ -12,9 +12,7 @@ export class RouteError extends Error {
   }
 }
 
-function destinationAirport(data) {
-  const code = typeof data?.iata === 'string' ? data.iata.trim().toUpperCase() : '';
-  if (!/^[A-Z]{3}$/.test(code ?? '')) return null;
+function destinationAirport(data, code) {
   const known = findAirport(code);
   const lat = data.location?.lat;
   const lon = data.location?.lon;
@@ -89,7 +87,7 @@ export function createRouteLookup({ apiKey, fetchImpl, now, timeoutMs, routeTime
     const window = resolveTravelMonth(month, now());
     const signal = AbortSignal.any([AbortSignal.timeout(routeTimeoutMs), ...(clientSignal ? [clientSignal] : [])]);
     const destinations = new Map();
-    let unmappedRoutes = 0;
+    const unmappedDestinations = [];
     try {
       // Exactly one provider request. Empty/partial results must not trigger a
       // month scan, airport metadata lookup, retry, or another sample date.
@@ -105,8 +103,19 @@ export function createRouteLookup({ apiKey, fetchImpl, now, timeoutMs, routeTime
         const eligibleOperators = normalizeOperators(Array.isArray(route.operators) ? route.operators : [])
           .filter(({ iata }) => route.averageDailyFlights > 0.4 || scheduledPassengerAirlines.has(iata));
         if (!eligibleOperators.length) continue;
-        const destination = destinationAirport(route.destination);
-        if (!destination) { unmappedRoutes += 1; continue; }
+        const airport = route.destination;
+        const iata = typeof airport?.iata === 'string' ? airport.iata.trim().toUpperCase() : '';
+        const validIata = /^[A-Z]{3}$/.test(iata);
+        const destination = validIata ? destinationAirport(airport, iata) : null;
+        if (!destination) {
+          unmappedDestinations.push({
+            iata: iata || null,
+            icao: typeof airport?.icao === 'string' ? airport.icao : null,
+            name: typeof airport?.name === 'string' ? airport.name : null,
+            reason: validIata ? 'No usable coordinates in the response or catalog' : 'Missing or invalid IATA code',
+          });
+          continue;
+        }
         if (destination.code === code) continue;
         const previous = destinations.get(destination.code);
         const operators = normalizeOperators([
@@ -121,7 +130,7 @@ export function createRouteLookup({ apiKey, fetchImpl, now, timeoutMs, routeTime
       throw error;
     }
     return {
-      origin: code, month, window, unmappedRoutes,
+      origin: code, month, window, unmappedRoutes: unmappedDestinations.length, unmappedDestinations,
       destinations: [...destinations.values()].sort((a, b) => a.code.localeCompare(b.code)),
     };
   };

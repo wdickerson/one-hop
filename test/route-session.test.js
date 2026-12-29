@@ -8,6 +8,22 @@ const sea = destination('SEA');
 const mem = destination('MEM');
 const lhr = destination('LHR');
 
+test('logs skipped destinations once per affected lookup, not when rendering', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const result = routeResult('SEA', ['DFW']);
+  result.unmappedRoutes = 1;
+  result.unmappedDestinations = [{ iata: null, icao: 'KTST', name: 'Test Airfield', reason: 'Missing or invalid IATA code' }];
+  const session = createRouteSession({ month: 3, load: async (code) => code === 'SEA' ? result : routeResult(code, ['DFW']), onUpdate() {} });
+  session.setAirports([sea, mem]);
+  await session.activate('SEA');
+  await session.activate('MEM');
+  assert.equal(session.snapshot().message, '1 common nonstop destination');
+  assert.equal(warn.mock.calls.length, 1);
+  assert.deepEqual(warn.mock.calls[0].arguments[1], {
+    origin: 'SEA', date: result.window.dateLocal, count: 1, destinations: result.unmappedDestinations,
+  });
+});
+
 test('an origin qualifies only if every other origin can reach it, with operator lists kept separate', () => {
   const origins = [sea, destination('SMF'), destination('FLL')];
   const results = [routeResult('SEA', ['DFW', 'SMF']), routeResult('SMF', ['SEA', 'DFW']), routeResult('FLL', ['SEA', 'DFW'])];
@@ -32,12 +48,12 @@ test('one origin shows all routes; additions intersect only complete results; re
   assert.equal(load.mock.calls.length, 0);
   await session.activate('SEA');
   assert.equal(session.snapshot().destinations.length, 3);
-  assert.match(session.snapshot().message, /7-day sample/);
-  assert.doesNotMatch(session.snapshot().message, /only/);
+  assert.equal(session.snapshot().message, '3 nonstop destinations');
   session.setAirports([sea, mem]);
   assert.equal(session.snapshot().destinations.length, 0);
   await session.activate('MEM');
   assert.deepEqual(session.snapshot().destinations.map(({ code }) => code), ['DFW']);
+  assert.equal(session.snapshot().message, '1 common nonstop destination');
   session.setAirports([sea, mem, lhr]);
   await session.activate('LHR');
   assert.deepEqual(session.snapshot().destinations.map(({ code }) => code), ['DFW']);
@@ -108,7 +124,7 @@ test('month changes, removals, and re-clicks abort requests and discard late res
   assert.deepEqual(session.snapshot().destinations.map(({ code }) => code), ['DFW']);
 });
 
-test('failed origins and differing inferred years are not treated as a successful partial intersection', async () => {
+test('a failed origin blocks partial results, but cached results with differing years can be combined', async () => {
   let failing = true;
   const session = createRouteSession({
     month: 3, onUpdate() {},
@@ -125,9 +141,9 @@ test('failed origins and differing inferred years are not treated as a successfu
   assert.match(session.snapshot().message, /Quota exhausted/);
   failing = false;
   await session.activate('MEM');
-  assert.equal(session.snapshot().states.SEA, 'idle');
-  assert.equal(session.snapshot().destinations.length, 0);
-  assert.match(session.snapshot().message, /Click SEA/);
+  assert.equal(session.snapshot().states.SEA, 'ready');
+  assert.deepEqual(session.snapshot().destinations.map(({ code }) => code), ['DFW']);
+  assert.equal(session.snapshot().message, '1 common nonstop destination');
 });
 
 test('browser API request contains exactly one airport and month, never a year or API key', async (t) => {

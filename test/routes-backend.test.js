@@ -10,7 +10,7 @@ const handlerWith = (fetchImpl, extra = {}) => createHandler({
   apiKey: 'test-secret', fetchImpl, requestIntervalMs: 0, now: () => new Date('2026-12-29T12:00:00Z'), ...extra,
 });
 
-test('makes exactly one summary call, deduplicates destinations, uses local coordinate fallback, and never caches', async (t) => {
+test('each origin invocation makes one summary call, deduplicates destinations, and allows edge caching', async (t) => {
   const fetchImpl = t.mock.fn(async (url, options) => {
     assert.equal(url, 'https://api.aerodatabox.com/airports/iata/SEA/stats/routes/daily/2027-03-15');
     assert.equal(options.headers['X-Api-Key'], 'test-secret');
@@ -22,18 +22,23 @@ test('makes exactly one summary call, deduplicates destinations, uses local coor
       routeSummary('ROA', { destination: { iata: 'ROA' } }),
       routeSummary('XNA', { averageDailyFlights: 0 }), routeSummary('SEA'),
       routeSummary('ZZZ', { destination: { iata: 'ZZZ' } }),
+      routeSummary('', { destination: { icao: 'KTST', name: 'Test Airfield' } }),
     ] });
   });
   const handler = handlerWith(fetchImpl);
   const response = await handler(event());
   assert.equal(response.statusCode, 200);
-  assert.equal(response.headers['Cache-Control'], 'no-store');
+  assert.equal(response.headers['Cache-Control'], 'public, max-age=0, s-maxage=604800, stale-if-error=0');
   const data = JSON.parse(response.body);
   assert.deepEqual(data.destinations.map(({ code }) => code), ['LHR', 'ROA']);
   assert.deepEqual(data.destinations[0].operators, [
     { name: 'Another airline', iata: 'A1' }, { name: 'Test airline', iata: 'ZZ' },
   ]);
-  assert.equal(data.unmappedRoutes, 1);
+  assert.equal(data.unmappedRoutes, 2);
+  assert.deepEqual(data.unmappedDestinations, [
+    { iata: 'ZZZ', icao: null, name: null, reason: 'No usable coordinates in the response or catalog' },
+    { iata: null, icao: 'KTST', name: 'Test Airfield', reason: 'Missing or invalid IATA code' },
+  ]);
   assert.ok(data.destinations.find(({ code }) => code === 'ROA').coordinates.every(Number.isFinite));
   assert.equal(data.window.year, 2027);
   assert.equal(data.window.dateLocal, '2027-03-15');
@@ -53,6 +58,7 @@ test('historical queries and empty summaries never trigger a second date or fall
     });
     const response = await handlerWith(fetchImpl)(event('MEM', 'month=7'));
     assert.equal(response.statusCode, 200);
+    assert.equal(response.headers['Cache-Control'], 'public, max-age=0, s-maxage=604800, stale-if-error=0');
     const data = JSON.parse(response.body);
     assert.equal(data.window.dateLocal, '2026-07-15');
     assert.equal(data.window.period, 'historical');
@@ -111,6 +117,7 @@ test('provider failures and malformed summaries make one call, never retry, and 
     const fetchImpl = t.mock.fn(async () => new Response('test-secret', { status }));
     const response = await handlerWith(fetchImpl)(event());
     assert.equal(response.statusCode, [404, 500].includes(status) ? 502 : 503);
+    assert.equal(response.headers['Cache-Control'], 'no-store');
     assert.ok(!response.body.includes('test-secret'));
     assert.equal(JSON.parse(response.body).destinations, undefined);
     assert.equal(fetchImpl.mock.calls.length, 1);

@@ -9,22 +9,57 @@
   </head>
   <body>
     <main aria-label="One Hop">
-      <div class="controls" role="group" aria-label="Trip details">
-        <div class="airport-picker" id="airport-picker">
-          <div class="airport-bar" id="airport-bar">
-            <input id="airport-code" type="text" role="combobox" aria-label="Select two or more airports"
-              aria-autocomplete="list" aria-expanded="false" aria-controls="airport-options"
-              placeholder="Airport code" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" />
-            <ul class="airport-pills" id="airport-pills" aria-label="Selected airports"></ul>
+      <div class="top-overlays">
+        <div class="controls" role="group" aria-label="Trip details">
+          <div class="trip-inputs">
+            <div class="airport-picker" id="airport-picker">
+              <div class="airport-bar" id="airport-bar">
+                <input id="airport-code" type="text" role="combobox" aria-label="Select one or more airports"
+                  aria-autocomplete="list" aria-expanded="false" aria-controls="airport-options"
+                  placeholder="Select one or more airports..." autocomplete="off" autocapitalize="none" spellcheck="false" />
+              </div>
+              <ul class="airport-options" id="airport-options" role="listbox" aria-label="Matching airports" hidden></ul>
+              <span class="airport-status sr-only" id="airport-status" role="status"></span>
+            </div>
+            <div class="month-picker">
+              <select class="month" id="travel-month" aria-label="Travel month" required></select>
+            </div>
           </div>
-          <ul class="airport-options" id="airport-options" role="listbox" aria-label="Matching airports" hidden></ul>
-          <span class="airport-status sr-only" id="airport-status" role="status"></span>
+          <div class="selection-row">
+            <ul class="airport-pills" id="airport-pills" aria-label="Selected airports"></ul>
+            <div class="route-status" id="route-status" role="status" aria-live="polite" hidden></div>
+          </div>
         </div>
-        <select class="month" id="travel-month" aria-label="Travel month" required></select>
-        <div class="route-status" id="route-status" role="status" aria-live="polite" hidden></div>
+        <div class="brand-row">
+          <div class="wordmark">
+            <svg width="23" height="23" viewBox="0 0 24 24" fill="none" role="img" aria-label="One Hop logo">
+              <rect width="24" height="24" rx="7" fill="currentColor" />
+              <path d="M5.5 15.5Q11 4.5 18.5 13" stroke="white" stroke-width="1.5" stroke-linecap="round" />
+              <circle cx="5.5" cy="15.5" r="1.7" fill="white" /><circle cx="18.5" cy="13" r="1.7" fill="white" />
+            </svg>
+            <span aria-hidden="true">One Hop</span>
+          </div>
+          <button class="about-link" type="button" popovertarget="about-one-hop">About</button>
+        </div>
       </div>
       <div id="map" role="region" aria-label="Interactive map of origins and shared direct destinations"></div>
+      <section id="about-one-hop" class="about-card" popover aria-labelledby="about-title">
+        <div class="about-heading">
+          <h2 id="about-title">About One Hop</h2>
+          <button type="button" popovertarget="about-one-hop" popovertargetaction="hide" aria-label="Close About" autofocus>×</button>
+        </div>
+        <p>Pick a month and add your departure airports to find places everyone can fly to nonstop.</p>
+        <p>Routes are based on a one-week sample, not live ticket availability.</p>
+      </section>
     </main>
+    <footer class="site-credit">
+      <span>Created by William Dickerson</span>
+      <span class="credit-social">
+        <a href="https://github.com/wdickerson" aria-label="William Dickerson on GitHub" id="credit-github"></a>
+        <a href="https://www.linkedin.com/in/wdickerson08" aria-label="William Dickerson on LinkedIn" id="credit-linkedin"></a>
+      </span>
+      <span class="credit-brand"><span aria-hidden="true">|</span> <a href="https://littleapp.io">littleapp.io</a></span>
+    </footer>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
