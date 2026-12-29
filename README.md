@@ -1,6 +1,6 @@
 # One Hop
 
-An app that finds shared direct flights from multiple originating airports.
+An app that finds shared direct destinations from multiple originating airports.
 
 ## Local dev
 

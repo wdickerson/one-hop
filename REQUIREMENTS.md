@@ -102,6 +102,6 @@ Changing the month dropdown should automatically fire off all necessary backend 
 
 ## Version 10
 
-A CloudFormation template is includeded in the infrastructure directory to deploy this app to https://onehop.littleapp.io
+A CloudFormation template is included in the infrastructure directory to deploy this app to https://onehop.littleapp.io
 
-
+A push to github triggers codepipeline to deploy the frontend and/or backend as needed.
