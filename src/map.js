@@ -1,0 +1,131 @@
+import L from 'leaflet';
+import { displayCoordinates, routeArc } from './routeGeometry.js';
+
+function selectedIcon(code, isDestination) {
+  const label = document.createElement('span');
+  label.className = 'airport-label';
+  label.textContent = code;
+  if (isDestination) {
+    const check = document.createElement('span');
+    check.className = 'airport-check';
+    check.setAttribute('aria-hidden', 'true');
+    check.textContent = ' ✓';
+    label.append(check);
+  }
+  return L.divIcon({
+    className: `airport-marker is-selected${isDestination ? ' is-destination' : ''}`,
+    html: label, iconSize: [16, 16],
+  });
+}
+
+function destinationPopup(airport, colorFor) {
+  const content = document.createElement('div');
+  const title = document.createElement('strong');
+  title.textContent = `${airport.code} · ${airport.name}`;
+  const operators = document.createElement('dl');
+  for (const { origin, isLocal, operators: airlines } of airport.connections) {
+    const code = document.createElement('dt');
+    code.textContent = origin;
+    code.style.color = colorFor(origin);
+    const names = document.createElement('dd');
+    names.textContent = isLocal ? 'No flight needed' : airlines.map(({ name }) => name).join(', ') || 'Not listed';
+    operators.append(code, names);
+  }
+  content.append(title, operators);
+  return content;
+}
+
+const popupOptions = { className: 'route-popup', minWidth: 135, maxWidth: 215, autoPanPaddingTopLeft: [12, 100] };
+const destinationIcon = L.divIcon({ className: 'destination-marker', iconSize: [14, 14] });
+
+export function createAirportMap(container, { colorFor = () => '#2563eb', onOriginClick = () => {} } = {}) {
+  const map = L.map(container, { minZoom: 0, zoomControl: false });
+  L.control.zoom({ position: 'bottomleft' }).addTo(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  }).addTo(map);
+
+  const markers = new Map();
+  const routes = L.layerGroup().addTo(map);
+  const destinationMarkers = L.layerGroup().addTo(map);
+  let lastBounds = '';
+  const reset = () => map.setView([25, -25], 2, { animate: false });
+  const fit = (bounds) => map.fitBounds(bounds, {
+    paddingTopLeft: [28, 100], paddingBottomRight: [28, 32], maxZoom: 7, animate: false,
+  });
+  reset();
+
+  return ({ origins, destinations }) => {
+    routes.clearLayers();
+    destinationMarkers.clearLayers();
+    const selectedCodes = new Set(origins.map(({ code }) => code));
+    const destinationsByCode = new Map(destinations.map((airport) => [airport.code, airport]));
+    const positions = displayCoordinates([...origins, ...destinations.filter(({ code }) => !selectedCodes.has(code))]);
+    for (const [code, marker] of markers) {
+      if (!selectedCodes.has(code)) {
+        marker.remove();
+        markers.delete(code);
+      }
+    }
+    const bounds = L.latLngBounds([]);
+    for (const { code, city } of origins) {
+      const coordinates = positions.get(code);
+      const destination = destinationsByCode.get(code);
+      const isDestination = Boolean(destination);
+      const label = isDestination ? `Show operators to ${code}` : `Load routes from ${code}`;
+      let marker = markers.get(code);
+      if (!marker) {
+        marker = L.marker(coordinates, {
+          icon: selectedIcon(code, isDestination), keyboard: true, zIndexOffset: 1000,
+        }).addTo(map);
+        marker.on('click', () => { if (!marker.getPopup()) onOriginClick(code); });
+        markers.set(code, marker);
+      } else if (marker.getElement().classList.contains('is-destination') !== isDestination) {
+        marker.setIcon(selectedIcon(code, isDestination));
+      }
+      const element = marker.getElement();
+      element.style.setProperty('--origin-color', colorFor(code));
+      element.setAttribute('aria-label', label);
+      marker.setLatLng(coordinates);
+      if (destination) {
+        marker.unbindTooltip();
+        const content = destinationPopup(destination, colorFor);
+        if (marker.getPopup()) marker.setPopupContent(content);
+        else marker.bindPopup(content, popupOptions);
+      } else {
+        if (marker.getPopup()) marker.closePopup().unbindPopup();
+        if (!marker.getTooltip()) {
+          const tooltip = document.createElement('span');
+          tooltip.textContent = [code, city].filter(Boolean).join(' · ');
+          marker.bindTooltip(tooltip, { direction: 'bottom', offset: [0, 7] });
+        }
+      }
+      bounds.extend(coordinates);
+    }
+    for (const airport of destinations) {
+      const coordinates = positions.get(airport.code);
+      if (!selectedCodes.has(airport.code)) {
+        const marker = L.marker(coordinates, { icon: destinationIcon })
+          .bindPopup(destinationPopup(airport, colorFor), popupOptions).addTo(destinationMarkers);
+        marker.getElement().setAttribute('aria-label', `Show operators to ${airport.code}`);
+      }
+      bounds.extend(coordinates);
+      for (const origin of origins) {
+        if (origin.code === airport.code) continue;
+        const arc = routeArc(positions.get(origin.code), coordinates);
+        L.polyline(arc, {
+          color: colorFor(origin.code), weight: 1, opacity: 0.75, interactive: false,
+          className: `route-arc route-from-${origin.code}`,
+        }).addTo(routes);
+        for (const point of arc) bounds.extend(point);
+      }
+    }
+    const signature = JSON.stringify([...positions]);
+    if (signature !== lastBounds) {
+      if (bounds.isValid()) fit(bounds);
+      else reset();
+      lastBounds = signature;
+    }
+  };
+}

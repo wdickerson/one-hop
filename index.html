@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#dce9ed" />
+    <meta name="description" content="Choose departure airports for a trip with friends." />
+    <title>One Hop | Trip planner</title>
+  </head>
+  <body>
+    <main aria-label="One Hop">
+      <div class="controls" role="group" aria-label="Trip details">
+        <div class="airport-picker" id="airport-picker">
+          <div class="airport-bar" id="airport-bar">
+            <input id="airport-code" type="text" role="combobox" aria-label="Select two or more airports"
+              aria-autocomplete="list" aria-expanded="false" aria-controls="airport-options"
+              placeholder="Airport code" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+            <ul class="airport-pills" id="airport-pills" aria-label="Selected airports"></ul>
+          </div>
+          <ul class="airport-options" id="airport-options" role="listbox" aria-label="Matching airports" hidden></ul>
+          <span class="airport-status sr-only" id="airport-status" role="status"></span>
+        </div>
+        <select class="month" id="travel-month" aria-label="Travel month" required></select>
+        <div class="route-status" id="route-status" role="status" aria-live="polite" hidden></div>
+      </div>
+      <div id="map" role="region" aria-label="Interactive map of origins and shared direct destinations"></div>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
