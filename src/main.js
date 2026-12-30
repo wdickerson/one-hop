@@ -25,7 +25,16 @@ const monthSelect = document.querySelector('#travel-month');
 const getMonth = initMonthPicker(monthSelect);
 const colorFor = createOriginColors();
 const routeStatus = document.querySelector('#route-status');
-const updateMap = createAirportMap(document.querySelector('#map'), {
+const mapContainer = document.querySelector('#map');
+const controls = document.querySelector('.controls');
+// The selected-airport row can appear, disappear, or wrap status text.
+const updateControlsHeight = () => {
+	mapContainer.style.setProperty('--controls-height', `${controls.getBoundingClientRect().height}px`);
+};
+new ResizeObserver(updateControlsHeight).observe(controls);
+updateControlsHeight();
+
+const updateMap = createAirportMap(mapContainer, {
 	colorFor, onOriginClick: (code) => session.activate(code),
 });
 const session = createRouteSession({

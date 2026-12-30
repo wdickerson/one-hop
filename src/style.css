@@ -102,7 +102,15 @@ input, button, select { font: inherit; }
 
 @media (max-width: 640px) {
   :root { --overlay-inset: 8px; --top-control-height: 52px; }
+  .top-overlays { inset-inline-end: var(--overlay-inset); }
+  .controls { width: 100%; }
+  #map .leaflet-control-zoom { margin-top: calc(var(--overlay-inset) + var(--controls-height, var(--top-control-height)) + 8px); }
   .trip-inputs { grid-template-columns: minmax(0, 1fr) clamp(94px, 24vw, 116px); }
   .month { font-size: .82rem; padding-inline: 6px 19px; }
   .month-picker::after { right: 8px; }
+  /* Bound the intrinsic status width and leave the rest for the horizontal scroller. */
+  .selection-row { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(42%); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  .route-status { grid-column: 2; min-width: 0; max-width: none; margin-inline-start: 0; }
+  .airport-pills .airport-activate { padding-inline: 4px 1px; }
+  .airport-pills .airport-remove { padding-inline: 1px 2px; justify-content: flex-start; }
 }

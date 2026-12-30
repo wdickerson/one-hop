@@ -214,3 +214,10 @@ To make this efficient, sort airports by their municipality name in the backend 
 The backend will now need to know about the airport list, obviously.
 
 If an airport name contains "seaplane" (case insensitive), exclude it during the pre-processing phase. They do not need to be searchable/clickable.
+
+## Version 25
+
+Improve styling of Selected Airport row on mobile safari. On mobile safari, less than 2 airport pills fit, so scrolling is required almost immediately, while the common destination bar gets way too much room. It seems to be a browser specific thing, because it doesn't happen on desktop safari or mobile chrome. 
+
+On narrow screens, make the input area take up the whole width (leave existing padding), and move the zoom controls to just below it (staying on the right). This will give a little more horizontal room. Put the "X" a little closer to the airport code in the airport pills, so they can be a little narrower.
+
