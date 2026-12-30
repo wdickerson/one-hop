@@ -22,7 +22,9 @@ function destinationPopup(airport, colorFor) {
   const content = document.createElement('div');
   const title = document.createElement('strong');
   title.textContent = `${airport.code} · ${airport.name}`;
+  content.append(title);
   const operators = document.createElement('dl');
+  const arrivalCodes = new Set();
   for (const { origin, arrival, isLocal, operators: airlines } of airport.connections) {
     const code = document.createElement('dt');
     code.textContent = origin;
@@ -30,13 +32,23 @@ function destinationPopup(airport, colorFor) {
     const names = document.createElement('dd');
     const summary = isLocal ? 'No flight needed' : airlines.map(({ name }) => name).join(', ') || 'Not listed';
     if (arrival) {
+      arrivalCodes.add(arrival.code);
       const airportName = document.createElement('strong');
       airportName.textContent = arrival.name === arrival.code ? arrival.code : `${arrival.code} · ${arrival.name}`;
       names.append(airportName, document.createElement('br'), summary);
     } else names.textContent = summary;
     operators.append(code, names);
   }
-  content.append(title, operators);
+  if (arrivalCodes.size > 1) {
+    const notice = document.createElement('div');
+    notice.className = 'route-popup-notice';
+    const icon = document.createElement('span');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = '⚠︎';
+    notice.append(icon, ' Multiple airports shown');
+    content.append(notice);
+  }
+  content.append(operators);
   return content;
 }
 
@@ -44,12 +56,6 @@ const popupOptions = { className: 'route-popup', minWidth: 135, maxWidth: 215, a
 const destinationIcon = L.divIcon({ className: 'destination-marker', iconSize: [14, 14] });
 const destinationKey = (destination) => destination.kind === 'city' ? `city:${destination.code}` : destination.code;
 
-function metroIcon(destination) {
-  const label = document.createElement('span');
-  label.className = 'metro-label';
-  label.textContent = `${destination.code} · ${destination.name}`;
-  return L.divIcon({ className: 'destination-marker metro-marker', html: label, iconSize: [14, 14] });
-}
 const overviewZoom = 3;
 const paddingTopLeft = L.point(28, 118);
 const paddingBottomRight = L.point(28, 38);
@@ -148,7 +154,7 @@ export function createAirportMap(container, { colorFor = () => '#2563eb', onOrig
       const coordinates = positions.get(key);
       if (!selectedCodes.has(key)) {
         const isMetro = airport.kind === 'city';
-        const marker = L.marker(coordinates, { icon: isMetro ? metroIcon(airport) : destinationIcon })
+        const marker = L.marker(coordinates, { icon: destinationIcon })
           .bindPopup(destinationPopup(airport, colorFor), popupOptions).addTo(destinationMarkers);
         marker.getElement().setAttribute('aria-label', `Show operators to ${airport.code}${isMetro ? ` · ${airport.name}` : ''}`);
       }

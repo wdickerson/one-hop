@@ -248,3 +248,11 @@ When two or more origins are selected, group destinations by city and count each
 Show one marker for each common city. Its popup should list the actual arrival airports and airlines for each origin, and route lines should still end at the airports where the flights land.
 
 Keep the backend’s two-week check at the individual airport level. Do the city grouping in the frontend after that check. Do not add runtime data lookups, API calls, or caching changes.
+
+## Version 29
+
+Remove the sticky labels of the City groups.
+
+When a City group (like NYC of DFW) is a destination, there is a sticky label. Remove it. Don't treat it any differently than other destinations. As is, at a glance it looks like only those labels are the common destinations.
+
+If multiple airports appear in a tooltip, under the city header, add a line that says "[! icon] Multiple airports shown"
