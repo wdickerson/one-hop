@@ -6,7 +6,7 @@ import { parse } from 'csv-parse/sync';
 const source = 'https://raw.githubusercontent.com/mborsetti/airportsdata/v20261229/airportsdata/iata_macs.csv';
 const requiredColumns = ['City Code', 'City Name', 'Airport Code'];
 const validCode = (code) => /^[A-Z]{3}$/.test(code);
-// One Hop treats Newark as serving the New York metro area; not a source assignment.
+// OneHop treats Newark as serving the New York metro area; not a source assignment.
 const nycOverride = { 'City Code': 'NYC', 'City Name': 'New York', 'Airport Code': 'EWR' };
 
 export function buildMetroCatalog(csv, airports) {

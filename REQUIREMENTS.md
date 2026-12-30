@@ -130,24 +130,24 @@ Instead of: "237 destinations · June 2027 · 7-day sample. Some routes could no
 
 Say "237 nonstop destinations" if only one airport is selected. Say "237 common nonstop destinations" if more than one airport selected
 
-Add a "One Hop" logo and an "About" link. The about link opens a pop up that doesn't cover the entire app. It describes the app concisely.
+Add a "OneHop" logo and an "About" link. The about link opens a pop up that doesn't cover the entire app. It describes the app concisely.
 
 Add a very small and subtle overlay to the bottom center of the map that says "Created by William Dickerson
 | littleapp.io" Look at menu.littleapp.io (online) and make it as similar as possible. Use the fontawesome icons for linkedin and github
 
 ## Version 14
 
-Move the One Hop logo and "About" link to the top right, so the input area can move up. The One Hop logo and "About" link should be in the same overlay section (no space between)
+Move the OneHop logo and "About" link to the top right, so the input area can move up. The OneHop logo and "About" link should be in the same overlay section (no space between)
 
 When airports are selected, they should appear on a row at the bottom of the input area (within the white background). The status and destination count should appear on the far right of this row. The airport pills should scroll horizontally when they reach a certain length.
 
 "Airport or city" placeholder text should say "Select two or more airpots to see common destinations"
 
-"One Hop" next to the logo should disappear below a certain screen width, and the About link should wrap right below the logo at the same time.
+"OneHop" next to the logo should disappear below a certain screen width, and the About link should wrap right below the logo at the same time.
 
 ## Version 15
 
-Make the input area (no airport selected) and the One Hop logo area the same height. Split the difference between them.
+Make the input area (no airport selected) and the OneHop logo area the same height. Split the difference between them.
 
 Make the Created By footer overlay a little bigger.
 
@@ -173,7 +173,7 @@ Do not add DynamoDB or any other cache service.
 
 Improve/simplify the layout:
 
-Remove the One Hop / About section. Instead, include two additions in the footer overlay. So, it should be "[Logo] About OneHop | Created by William Dickerson [Social logos] | littleapp.io". Move the footer overlay to the far bottom left, and move the zoom controls to the far top right. This should minimize rearranging for small screens.
+Remove the OneHop / About section. Instead, include two additions in the footer overlay. So, it should be "[Logo] About OneHop | Created by William Dickerson [Social logos] | littleapp.io". Move the footer overlay to the far bottom left, and move the zoom controls to the far top right. This should minimize rearranging for small screens.
 
 ## Version 19
 

@@ -1,4 +1,4 @@
-# One Hop
+# OneHop
 
 An app that finds shared direct destinations from multiple originating airports.
 
