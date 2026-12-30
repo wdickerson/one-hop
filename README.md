@@ -15,3 +15,5 @@ Type at least three characters of an airport code, airport name, or city to sear
 `GET /api/routes/:code?month=1..12` makes one AeroDataBox route-statistics call on a cache miss. The server prefers the 15th of the selected month, adjusting the year/day to stay strictly within ±180 days (including the preceding week). In AWS, CloudFront caches successful results for seven days by airport and month. Local development bypasses that cache.
 
 Results sample one week. Routes need an operator with a valid IATA code; unlisted operators also need a route average above 0.4 flights/day. The [passenger airline allowlist](server/passengerAirlines.js) keeps low-frequency scheduled routes. This filter does not verify ticket availability.
+
+If a destination lacks a usable IATA code, the server matches its name against catalog municipalities and chooses the matching airport nearest the origin. This is an inference, not a confirmed airport code. Seaplane airports are excluded.

@@ -33,10 +33,15 @@ export function buildAirportCatalog(csv, { countriesCsv, regionsCsv, overrides =
   const countries = namesByCode(countriesCsv);
   const regions = namesByCode(regionsCsv);
   const byCode = new Map();
+  const seaplaneCodes = new Set();
   for (const row of rows) {
     const code = row.iata_code.trim().toUpperCase();
-    if (row.scheduled_service.trim().toLowerCase() !== 'yes') continue;
     if (!/^[A-Z]{3}$/.test(code) || !activeTypes.has(row.type) || Object.hasOwn(overrides.exclude, row.ident)) continue;
+    if (/seaplane/i.test(row.name)) {
+      seaplaneCodes.add(code);
+      continue;
+    }
+    if (row.scheduled_service.trim().toLowerCase() !== 'yes') continue;
 
     const lat = Number(row.latitude_deg);
     const lon = Number(row.longitude_deg);
@@ -70,6 +75,7 @@ export function buildAirportCatalog(csv, { countriesCsv, regionsCsv, overrides =
     .sort((a, b) => a.code < b.code ? -1 : a.code > b.code ? 1 : 0);
   return {
     airports,
+    excludedSeaplaneCodes: [...seaplaneCodes].filter((code) => !byCode.has(code)).sort(),
     summary: { sourceRows: rows.length, included: airports.length },
   };
 }
@@ -81,7 +87,7 @@ async function generate() {
   const [airportCsv, countriesCsv, regionsCsv] = await Promise.all(
     ['our_airports.csv', 'countries.csv', 'regions.csv'].map((file) => readFile(new URL(file, sourceDirectory), 'utf8')),
   );
-  const { airports, summary } = buildAirportCatalog(airportCsv, { countriesCsv, regionsCsv });
+  const { airports, excludedSeaplaneCodes, summary } = buildAirportCatalog(airportCsv, { countriesCsv, regionsCsv });
   let previous = [];
   try {
     previous = JSON.parse(await readFile(output, 'utf8')).airports;
@@ -101,6 +107,7 @@ async function generate() {
   // One airport per line keeps the generated JSON compact and diffs readable.
   const json = `{
   "source": ${JSON.stringify(source)},
+  "excludedSeaplaneCodes": ${JSON.stringify(excludedSeaplaneCodes)},
   "airports": [
 ${airports.map((airport) => `    ${JSON.stringify(airport)}`).join(',\n')}
   ]

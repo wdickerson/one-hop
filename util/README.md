@@ -2,7 +2,7 @@
 
 Keep [our_airports.csv](../reference/airport-data/our_airports.csv) and the OurAirports [countries.csv](https://ourairports.com/data/countries.csv) and [regions.csv](https://ourairports.com/data/regions.csv) downloads together in the local airport-data directory. Run `npm run generate:airports` to regenerate the catalog. Commit the generated JSON; dev/build never regenerate it. The script does not download anything.
 
-Include only active facilities with a three-letter IATA code and `scheduled_service=yes`, regardless of size. This is not a guarantee of service on a particular date. Build `location` from municipality and the resolved ISO region and country names (e.g. Sacramento, California, USA), omitting missing or duplicate parts. All joins happen during regeneration.
+Include only active facilities with a three-letter IATA code and `scheduled_service=yes`, regardless of size. Exclude names containing “seaplane” (case-insensitive) and retain their codes separately so the route map can ignore them even if the provider uses a different name. Build `location` from municipality and the resolved ISO region and country names (e.g. Sacramento, California, USA), omitting missing or duplicate parts. All joins happen during regeneration.
 
 [airport-overrides.js](airport-overrides.js) contains identifier-specific exclusions. Closed/unknown facility types and malformed IATA codes are always excluded. Missing names or invalid coordinates on an otherwise eligible record fail generation. Ambiguous scheduled-service IATA codes fail for manual review.
 

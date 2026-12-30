@@ -1,5 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import { findAirport } from '../src/airports.js';
+import { findAirport, isSeaplaneDestination } from '../src/airports.js';
+import { findAirportByMunicipality } from './municipalityLookup.js';
 import { scheduledPassengerAirlines } from './passengerAirlines.js';
 import { resolveTravelMonth } from './travelMonth.js';
 
@@ -86,7 +87,9 @@ export function createRouteLookup({ apiKey, fetchImpl, now, timeoutMs, routeTime
   return async (code, month, clientSignal) => {
     const window = resolveTravelMonth(month, now());
     const signal = AbortSignal.any([AbortSignal.timeout(routeTimeoutMs), ...(clientSignal ? [clientSignal] : [])]);
+    const originCoordinates = findAirport(code)?.coordinates;
     const destinations = new Map();
+    const explicitCodes = new Set();
     const unmappedDestinations = [];
     try {
       // Exactly one provider request. Empty/partial results must not trigger a
@@ -105,8 +108,10 @@ export function createRouteLookup({ apiKey, fetchImpl, now, timeoutMs, routeTime
         if (!eligibleOperators.length) continue;
         const airport = route.destination;
         const iata = typeof airport?.iata === 'string' ? airport.iata.trim().toUpperCase() : '';
+        if (isSeaplaneDestination(iata, airport?.name)) continue;
         const validIata = /^[A-Z]{3}$/.test(iata);
-        const destination = validIata ? destinationAirport(airport, iata) : null;
+        const destination = validIata ? destinationAirport(airport, iata)
+          : findAirportByMunicipality(airport?.name, originCoordinates);
         if (!destination) {
           unmappedDestinations.push({
             iata: iata || null,
@@ -122,7 +127,11 @@ export function createRouteLookup({ apiKey, fetchImpl, now, timeoutMs, routeTime
           ...(previous?.operators ?? []),
           ...eligibleOperators,
         ]);
-        destinations.set(destination.code, { ...destination, operators });
+        // A provider-coded destination takes precedence over inferred metadata.
+        const { code: destinationCode, coordinates, name, city } = !validIata && explicitCodes.has(destination.code)
+          ? previous : destination;
+        if (validIata) explicitCodes.add(destinationCode);
+        destinations.set(destinationCode, { code: destinationCode, coordinates, name, city, operators });
       }
     } catch (error) {
       if (clientSignal?.aborted) throw new RouteError(499, 'Request cancelled.');

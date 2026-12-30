@@ -85,17 +85,17 @@ input, button, select { font: inherit; }
 .credit-social a { display: inline-flex; }
 .credit-social svg { width: 1em; height: 1em; }
 .about-link { padding: 0; border: 0; background: transparent; cursor: pointer; }
-.site-credit :is(.about-link, .credit-home:any-link) { font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-.site-credit :is(.about-link, .credit-home:any-link):hover { color: var(--accent); }
-.site-credit :is(.about-link, .credit-home:any-link):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.about-link svg { color: var(--accent); flex: none; }
+:is(.about-link, .credit-home:any-link) { font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+:is(.about-link, .credit-home:any-link):hover { color: var(--accent); }
+:is(.about-link, .credit-home:any-link):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.about-link img { flex: none; }
 .about-credit { display: none; }
 
 @media (width < 660px) {
-  .footer-byline { display: none; }
+  .footer-byline, .site-credit > .credit-home { display: none; }
   .about-credit { display: flex; justify-content: center; flex-wrap: wrap; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); color: #4e5c54; font-size: 11px; }
   /* Keep both overlays bottom-aligned, wrapping attribution only when space runs out. */
-  #map .leaflet-control-attribution { max-width: calc(100vw - 12rem); text-align: right; }
+  #map .leaflet-control-attribution { max-width: calc(100vw - 8rem); text-align: right; }
 }
 
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

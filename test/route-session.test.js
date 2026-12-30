@@ -8,6 +8,12 @@ const sea = destination('SEA');
 const mem = destination('MEM');
 const lhr = destination('LHR');
 
+test('seaplane destinations in old cached results are not shown', () => {
+  const result = routeResult('SEA', ['LKE', 'ZZZ', 'DFW']);
+  result.destinations[1].name = 'Example Seaplane Base';
+  assert.deepEqual(commonDestinations([result], [sea]).map(({ code }) => code), ['DFW']);
+});
+
 test('logs skipped destinations once per affected lookup, not when rendering', async (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
   const result = routeResult('SEA', ['DFW']);

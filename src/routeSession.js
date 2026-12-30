@@ -1,4 +1,5 @@
 import { fetchRoutes } from './routesApi.js';
+import { isSeaplaneDestination } from './airports.js';
 import { months } from './travelMonth.js';
 
 export function commonDestinations(results, origins = []) {
@@ -14,6 +15,8 @@ export function commonDestinations(results, origins = []) {
   if (originCodes.length > 1) for (const airport of origins) candidates.set(airport.code, airport);
   const common = [];
   for (const airport of candidates.values()) {
+    // CloudFront may still serve responses created before the catalog filter shipped.
+    if (isSeaplaneDestination(airport.code, airport.name)) continue;
     if (originCodes.length === 1 && airport.code === originCodes[0]) continue;
     if (!originCodes.every((code) => code === airport.code || routesByOrigin.get(code).has(airport.code))) continue;
     const { code, name, city, coordinates } = airport;

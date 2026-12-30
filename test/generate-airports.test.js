@@ -20,6 +20,7 @@ test('only scheduled airports qualify, regardless of size or legacy overrides', 
   const source = csv([
     row('SMALL', 'AAA'),
     row('WATER', 'BBB', { type: 'seaplane_base' }),
+    row('SEAPLANE', 'SPB', { name: 'Harbor SeaPlane Base' }),
     row('HELI', 'CCC', { type: 'heliport' }),
     row('MEDIUM', 'DDD', { type: 'medium_airport', scheduled_service: 'no' }),
     row('LARGE', 'EEE', { type: 'large_airport', scheduled_service: 'no', name: 'Shared Air Force Base' }),
@@ -33,8 +34,9 @@ test('only scheduled airports qualify, regardless of size or legacy overrides', 
     row('CITY', 'KKK', { type: 'city' }),
     row('BALLOON', 'LLL', { type: 'balloonport' }),
   ]);
-  const { airports } = buildAirportCatalog(source, { include: { ALLOW: 'Known charter service', CLOSED: 'Must not revive closures' }, exclude: { DENY: 'Known non-passenger use' } });
+  const { airports, excludedSeaplaneCodes } = buildAirportCatalog(source, { include: { ALLOW: 'Known charter service', CLOSED: 'Must not revive closures' }, exclude: { DENY: 'Known non-passenger use' } });
   assert.deepEqual(airports.map(({ code }) => code), ['AAA', 'BBB', 'CCC']);
+  assert.deepEqual(excludedSeaplaneCodes, ['SPB']);
   assert.deepEqual(airports[0].coordinates, [47.123457, -122.3]);
 });
 

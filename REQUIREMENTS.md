@@ -194,3 +194,23 @@ Ensure that search works on mobile as soon as the third (and subsequent) charact
 ## Version 22
 
 Do not zoom out to full zoom-out when an airport is slected. Zoom out to show more of the destinations, but only zoom out partially, even if not all destinations are immediately shown.
+
+## Version 23
+
+On narrow screens, show only "[Logo] About OneHop" on the footer overlay. Move the "littleapp.io" link next to "Create by..." on narrow screens. Keep the current transition point.
+
+Add a favico (the same OneHop logo) icon using best practices.
+
+## Version 24
+
+Address the issue where AeroDataBox sometimes returns destinations without IATA codes.
+
+On the backend, if a destination does not have an IATA code, infer the airport. Do this by:
+
+Searching for airports which have a municipality name that is an exact match (case insensitive) to the destination name the ADB provides. If there are multiple, take the one closest in proximity to the origin airport, using latitude and longitude of both airports.
+
+To make this efficient, sort airports by their municipality name in the backend once, so the search can be binary. You can do the sort offline with a utility script, if preferred.
+
+The backend will now need to know about the airport list, obviously.
+
+If an airport name contains "seaplane" (case insensitive), exclude it during the pre-processing phase. They do not need to be searchable/clickable.

@@ -3,11 +3,33 @@ import test from 'node:test';
 import { createServer } from 'node:http';
 import { createHandler } from '../server/handler.js';
 import { airportMiddleware } from '../server/local.js';
+import { findAirport } from '../src/airports.js';
 import { routeSummary } from './fixtures/routes.js';
 
 const event = (code = 'SEA', query = 'month=3') => ({ rawPath: `/api/routes/${code}`, rawQueryString: query, requestContext: { http: { method: 'GET' } } });
 const handlerWith = (fetchImpl, extra = {}) => createHandler({
   apiKey: 'test-secret', fetchImpl, requestIntervalMs: 0, now: () => new Date('2026-12-29T12:00:00Z'), ...extra,
+});
+
+test('one summary can infer an uncoded destination without mapping seaplane airports', async (t) => {
+  const fetchImpl = t.mock.fn(async () => Response.json({ routes: [
+    routeSummary('', { destination: { name: 'rOaNoKe', location: { lat: 0, lon: 0 } } }),
+    routeSummary('', { destination: { name: 'Memphis' } }),
+    routeSummary('ORF', { destination: { iata: 'ORF', name: 'Provider airport', location: { lat: 30, lon: -70 } } }),
+    routeSummary('', { destination: { name: 'Norfolk' } }),
+    routeSummary('LKE', { destination: { iata: 'LKE', name: 'Lake Union', location: { lat: 47, lon: -122 } } }),
+    routeSummary('', { destination: { name: 'Seattle SEAPLANE' } }),
+  ] }));
+  const response = await handlerWith(fetchImpl)(event());
+  assert.equal(response.statusCode, 200);
+  const data = JSON.parse(response.body);
+  assert.deepEqual(data.destinations.map(({ code }) => code), ['MEM', 'ORF', 'ROA']);
+  assert.deepEqual(data.destinations[2].coordinates, findAirport('ROA').coordinates);
+  assert.equal(data.destinations[2].name, findAirport('ROA').name);
+  assert.deepEqual(data.destinations[1].coordinates, [30, -70]);
+  assert.equal(data.destinations[1].name, 'Provider airport');
+  assert.equal(data.unmappedRoutes, 0);
+  assert.equal(fetchImpl.mock.calls.length, 1);
 });
 
 test('each origin invocation makes one summary call, deduplicates destinations, and allows edge caching', async (t) => {

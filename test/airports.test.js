@@ -4,10 +4,10 @@ import { airports, findAirport } from '../src/airports.js';
 
 test('bundled catalog covers required, international and small scheduled airports, but not fallback airports', () => {
   assert.ok(airports.length > 4000);
-  for (const code of ['SEA', 'MEM', 'LGA', 'DCA', 'ROA', 'XNA', 'LHR', 'LKE', 'DOV']) {
+  for (const code of ['SEA', 'MEM', 'LGA', 'DCA', 'ROA', 'XNA', 'LHR', 'DOV']) {
     assert.equal(findAirport(code)?.code, code);
   }
-  for (const code of ['AAB', 'RND', 'EDW', 'VBG', 'NYC', 'QQQ', 'BIU']) {
+  for (const code of ['AAB', 'RND', 'EDW', 'VBG', 'NYC', 'QQQ', 'BIU', 'LKE']) {
     assert.equal(findAirport(code), undefined, code);
   }
 });
@@ -26,6 +26,7 @@ test('generated records have unique sorted IATA codes, names, and usable map coo
   for (const { code, name, city, location, coordinates } of airports) {
     assert.match(code, /^[A-Z]{3}$/);
     assert.ok(name.trim());
+    assert.doesNotMatch(name, /seaplane/i);
     assert.equal(typeof city, 'string');
     assert.ok(location.trim());
     assert.equal(coordinates.length, 2);
