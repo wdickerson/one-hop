@@ -1,0 +1,457 @@
+{
+  "source": "https://raw.githubusercontent.com/mborsetti/airportsdata/v20261229/airportsdata/iata_macs.csv",
+  "metros": [
+    {
+      "code": "BFS",
+      "name": "Belfast",
+      "airportCodes": [
+        "BFS",
+        "BHD"
+      ],
+      "coordinates": [
+        54.6378,
+        -6.044165
+      ]
+    },
+    {
+      "code": "BJS",
+      "name": "Beijing",
+      "airportCodes": [
+        "PEK",
+        "PKX"
+      ],
+      "coordinates": [
+        39.789319,
+        116.505335
+      ]
+    },
+    {
+      "code": "BKK",
+      "name": "Bangkok",
+      "airportCodes": [
+        "BKK",
+        "DMK"
+      ],
+      "coordinates": [
+        13.79685,
+        100.677002
+      ]
+    },
+    {
+      "code": "BRU",
+      "name": "Brussels",
+      "airportCodes": [
+        "BRU",
+        "CRL"
+      ],
+      "coordinates": [
+        50.681682,
+        4.472001
+      ]
+    },
+    {
+      "code": "BUE",
+      "name": "Buenos Aires",
+      "airportCodes": [
+        "AEP",
+        "EZE"
+      ],
+      "coordinates": [
+        -34.69081,
+        -58.475668
+      ]
+    },
+    {
+      "code": "CHI",
+      "name": "Chicago",
+      "airportCodes": [
+        "MDW",
+        "ORD"
+      ],
+      "coordinates": [
+        41.8823,
+        -87.828601
+      ]
+    },
+    {
+      "code": "DFW",
+      "name": "Dallas",
+      "airportCodes": [
+        "DAL",
+        "DFW"
+      ],
+      "coordinates": [
+        32.870789,
+        -96.942827
+      ]
+    },
+    {
+      "code": "DXB",
+      "name": "Dubai",
+      "airportCodes": [
+        "DWC",
+        "DXB"
+      ],
+      "coordinates": [
+        25.07298,
+        55.266671
+      ]
+    },
+    {
+      "code": "HOU",
+      "name": "Houston",
+      "airportCodes": [
+        "HOU",
+        "IAH"
+      ],
+      "coordinates": [
+        29.814868,
+        -95.309106
+      ]
+    },
+    {
+      "code": "IST",
+      "name": "Istanbul",
+      "airportCodes": [
+        "IST",
+        "SAW"
+      ],
+      "coordinates": [
+        41.086738,
+        29.020668
+      ]
+    },
+    {
+      "code": "JKT",
+      "name": "Jakarta",
+      "airportCodes": [
+        "CGK",
+        "HLP"
+      ],
+      "coordinates": [
+        -6.196279,
+        106.773158
+      ]
+    },
+    {
+      "code": "JNB",
+      "name": "Johannesburg",
+      "airportCodes": [
+        "HLA",
+        "JNB"
+      ],
+      "coordinates": [
+        -26.039522,
+        28.086721
+      ]
+    },
+    {
+      "code": "JOG",
+      "name": "Yogyakarta",
+      "airportCodes": [
+        "JOG",
+        "YIA"
+      ],
+      "coordinates": [
+        -7.846759,
+        110.244631
+      ]
+    },
+    {
+      "code": "LON",
+      "name": "London",
+      "airportCodes": [
+        "LCY",
+        "LGW",
+        "LHR",
+        "LTN",
+        "STN"
+      ],
+      "coordinates": [
+        51.576898,
+        -0.144741
+      ]
+    },
+    {
+      "code": "MEL",
+      "name": "Melbourne",
+      "airportCodes": [
+        "AVV",
+        "MEL"
+      ],
+      "coordinates": [
+        -37.855501,
+        144.652547
+      ]
+    },
+    {
+      "code": "MIL",
+      "name": "Milan",
+      "airportCodes": [
+        "BGY",
+        "LIN",
+        "MXP"
+      ],
+      "coordinates": [
+        45.581687,
+        9.2379
+      ]
+    },
+    {
+      "code": "MOW",
+      "name": "Moscow",
+      "airportCodes": [
+        "DME",
+        "SVO",
+        "VKO"
+      ],
+      "coordinates": [
+        55.659261,
+        37.518159
+      ]
+    },
+    {
+      "code": "NGO",
+      "name": "Nagoya",
+      "airportCodes": [
+        "NGO",
+        "NKM"
+      ],
+      "coordinates": [
+        35.057079,
+        136.864544
+      ]
+    },
+    {
+      "code": "NYC",
+      "name": "New York",
+      "airportCodes": [
+        "EWR",
+        "JFK",
+        "LGA"
+      ],
+      "coordinates": [
+        40.702015,
+        -73.94082
+      ]
+    },
+    {
+      "code": "OSA",
+      "name": "Osaka",
+      "airportCodes": [
+        "ITM",
+        "KIX",
+        "UKB"
+      ],
+      "coordinates": [
+        34.613651,
+        135.302944
+      ]
+    },
+    {
+      "code": "OSL",
+      "name": "Oslo",
+      "airportCodes": [
+        "OSL",
+        "TRF"
+      ],
+      "coordinates": [
+        59.6903,
+        10.6795
+      ]
+    },
+    {
+      "code": "PAR",
+      "name": "Paris",
+      "airportCodes": [
+        "CDG",
+        "ORY"
+      ],
+      "coordinates": [
+        48.86923,
+        2.45654
+      ]
+    },
+    {
+      "code": "REK",
+      "name": "Reykjavik",
+      "airportCodes": [
+        "KEF",
+        "RKV"
+      ],
+      "coordinates": [
+        64.056866,
+        -22.271595
+      ]
+    },
+    {
+      "code": "RIO",
+      "name": "Rio de Janeiro",
+      "airportCodes": [
+        "GIG",
+        "SDU"
+      ],
+      "coordinates": [
+        -22.860198,
+        -43.206689
+      ]
+    },
+    {
+      "code": "ROM",
+      "name": "Rome",
+      "airportCodes": [
+        "CIA",
+        "FCO"
+      ],
+      "coordinates": [
+        41.801651,
+        12.423664
+      ]
+    },
+    {
+      "code": "SAO",
+      "name": "Sao Paulo",
+      "airportCodes": [
+        "CGH",
+        "GRU",
+        "VCP"
+      ],
+      "coordinates": [
+        -23.355445,
+        -46.753019
+      ]
+    },
+    {
+      "code": "SEL",
+      "name": "Seoul",
+      "airportCodes": [
+        "GMP",
+        "ICN"
+      ],
+      "coordinates": [
+        37.5137,
+        126.620998
+      ]
+    },
+    {
+      "code": "SHA",
+      "name": "Shanghai",
+      "airportCodes": [
+        "PVG",
+        "SHA"
+      ],
+      "coordinates": [
+        31.170752,
+        121.56963
+      ]
+    },
+    {
+      "code": "SLU",
+      "name": "St Lucia",
+      "airportCodes": [
+        "SLU",
+        "UVF"
+      ],
+      "coordinates": [
+        13.8767,
+        -60.97275
+      ]
+    },
+    {
+      "code": "SPK",
+      "name": "Sapporo",
+      "airportCodes": [
+        "CTS",
+        "OKD"
+      ],
+      "coordinates": [
+        42.9461,
+        141.535877
+      ]
+    },
+    {
+      "code": "STO",
+      "name": "Stockholm",
+      "airportCodes": [
+        "ARN",
+        "BMA"
+      ],
+      "coordinates": [
+        59.501446,
+        17.935265
+      ]
+    },
+    {
+      "code": "TCI",
+      "name": "Tenerife",
+      "airportCodes": [
+        "TFN",
+        "TFS"
+      ],
+      "coordinates": [
+        28.263626,
+        -16.457104
+      ]
+    },
+    {
+      "code": "THR",
+      "name": "Tehran",
+      "airportCodes": [
+        "IKA",
+        "THR"
+      ],
+      "coordinates": [
+        35.552638,
+        51.233296
+      ]
+    },
+    {
+      "code": "TPE",
+      "name": "Taipei",
+      "airportCodes": [
+        "TPE",
+        "TSA"
+      ],
+      "coordinates": [
+        25.072472,
+        121.392912
+      ]
+    },
+    {
+      "code": "TYO",
+      "name": "Tokyo",
+      "airportCodes": [
+        "HND",
+        "NRT"
+      ],
+      "coordinates": [
+        35.659129,
+        140.087836
+      ]
+    },
+    {
+      "code": "WAS",
+      "name": "Washington",
+      "airportCodes": [
+        "DCA",
+        "IAD"
+      ],
+      "coordinates": [
+        38.8983,
+        -77.24675
+      ]
+    },
+    {
+      "code": "YTO",
+      "name": "Toronto",
+      "airportCodes": [
+        "YTZ",
+        "YYZ"
+      ],
+      "coordinates": [
+        43.651893,
+        -79.512475
+      ]
+    }
+  ]
+}

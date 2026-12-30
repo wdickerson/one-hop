@@ -27,3 +27,10 @@ export function resolveTravelMonth(month, now = new Date()) {
     period: end < today ? 'historical' : start > today ? 'future' : 'current',
   };
 }
+
+export function pairedSampleDate(dateLocal, now = new Date()) {
+  const anchor = Date.parse(dateLocal);
+  const today = Date.parse(isoDate(now.getTime()));
+  // If the anchor is today, choose an earlier week rather than a future one.
+  return isoDate(anchor + (anchor >= today ? -14 : 14) * dayMs);
+}

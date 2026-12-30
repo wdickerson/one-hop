@@ -221,3 +221,30 @@ Improve styling of Selected Airport row on mobile safari. On mobile safari, less
 
 On narrow screens, make the input area take up the whole width (leave existing padding), and move the zoom controls to just below it (staying on the right). This will give a little more horizontal room. Put the "X" a little closer to the airport code in the airport pills, so they can be a little narrower.
 
+## Version 26
+
+Remove the functionality that clicking the activated airport pill retries the fetch. Instead, have clicking/tapping any part of the pill remove it. It should be just one button, but visually it should look how it does now (maintain the responsive behavior, too).
+
+If there is an error, replace the destination count with a short error message and rety button.
+
+Do not let the destination count text wrap to a new line (it does now on a narrow mobile phone). Probably remove the max width to accomplish this.
+
+## Version 27
+
+Address cases of one-off flights and diversions appearing in results. (For example, ITA diverted a flight from Rome to Memphis in August; it shows in the results).
+
+To accomplish this, have the backend make two queries to ADB for each airport/month. If in the future, take a date two weeks prior; if in the past, take a date two weeks later. Then, only report destinations that appear in both query results. This should happen after the airport code is inferred for missing codes.
+
+Caching sould remaing the same.
+
+## Version 28
+
+Treat cities with multiple airports as common destinations. For example, if SEA has nonstop flights to JFK and MEM has nonstop flights to LGA, show NYC · New York as one common destination. Include JFK, LGA, and EWR in the New York group.
+
+Use the airportsdata Multi Airport Cities dataset. Generate a small JSON file with a one-off script, using a pinned version of the dataset and an explicit override to add EWR to NYC. Keep the generated data and its license notice with the frontend. Keep city codes distinct from airport codes, since a code like DFW can mean both.
+
+When two or more origins are selected, group destinations by city and count each common city once. Airports outside a city group still match by airport code. When only one origin is selected, keep showing individual airports.
+
+Show one marker for each common city. Its popup should list the actual arrival airports and airlines for each origin, and route lines should still end at the airports where the flights land.
+
+Keep the backend’s two-week check at the individual airport level. Do the city grouping in the frontend after that check. Do not add runtime data lookups, API calls, or caching changes.

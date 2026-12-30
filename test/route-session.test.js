@@ -8,6 +8,30 @@ const sea = destination('SEA');
 const mem = destination('MEM');
 const lhr = destination('LHR');
 
+test('counts New York once while keeping the actual airports and airlines per origin', () => {
+  const results = [routeResult('SEA', ['JFK', 'EWR']), routeResult('MEM', ['LGA'])];
+  results[0].destinations[0].operators = [{ name: 'Delta' }];
+  results[0].destinations[1].operators = [{ name: 'United' }];
+  results[1].destinations[0].operators = [{ name: 'American' }];
+  const shared = commonDestinations(results, [sea, mem]);
+  assert.deepEqual(shared.map(({ kind, code, name }) => [kind, code, name]), [['city', 'NYC', 'New York']]);
+  assert.deepEqual(shared[0].connections.map(({ origin, arrival, operators }) => [origin, arrival.code, operators[0].name]), [
+    ['SEA', 'JFK', 'Delta'], ['SEA', 'EWR', 'United'], ['MEM', 'LGA', 'American'],
+  ]);
+  assert.deepEqual(commonDestinations([results[0]], [sea]).map(({ code }) => code), ['JFK', 'EWR']);
+  assert.deepEqual(commonDestinations([...results, routeResult('LHR', ['DFW'])], [sea, mem, lhr]), []);
+});
+
+test('DFW is a metro key distinct from the airport, including when the airport is an origin', () => {
+  const dfw = destination('DFW');
+  const [group] = commonDestinations([routeResult('SEA', ['DAL']), routeResult('DFW', [])], [sea, dfw]);
+  assert.equal(group.kind, 'city');
+  assert.equal(group.code, 'DFW');
+  assert.deepEqual(group.connections.map(({ arrival, isLocal }) => [arrival.code, isLocal]), [['DAL', false], ['DFW', true]]);
+  assert.equal(commonDestinations([routeResult('SEA', ['DFW'])], [sea])[0].kind, undefined);
+  assert.deepEqual(commonDestinations([routeResult('DAL', []), routeResult('DFW', [])], [destination('DAL'), dfw]), []);
+});
+
 test('seaplane destinations in old cached results are not shown', () => {
   const result = routeResult('SEA', ['LKE', 'ZZZ', 'DFW']);
   result.destinations[1].name = 'Example Seaplane Base';
@@ -64,7 +88,7 @@ test('one origin shows all routes; additions intersect only complete results; re
   await session.activate('LHR');
   assert.deepEqual(session.snapshot().destinations.map(({ code }) => code), ['DFW']);
   session.setAirports([sea, lhr]);
-  assert.deepEqual(session.snapshot().destinations.map(({ code }) => code), ['DFW', 'ORD']);
+  assert.deepEqual(session.snapshot().destinations.map(({ code }) => code), ['DFW', 'CHI']);
   assert.equal(load.mock.calls.length, 3);
   session.setAirports([sea]);
   session.setAirports([sea, lhr]);
@@ -95,7 +119,7 @@ test('month changes reload every selected origin once and wait for new shared re
   assert.deepEqual(session.snapshot().destinations, []);
   pending[0].resolve(routeResult('SEA', ['ORD', 'BOS'], 4));
   await reload;
-  assert.deepEqual(session.snapshot().destinations.map(({ code }) => code), ['ORD']);
+  assert.deepEqual(session.snapshot().destinations.map(({ code }) => code), ['CHI']);
 
   session.setAirports([]);
   await session.changeMonth(5);
@@ -130,26 +154,31 @@ test('month changes, removals, and re-clicks abort requests and discard late res
   assert.deepEqual(session.snapshot().destinations.map(({ code }) => code), ['DFW']);
 });
 
-test('a failed origin blocks partial results, but cached results with differing years can be combined', async () => {
+test('retry reloads only failed origins, and cached results with differing years can be combined', async (t) => {
   let failing = true;
+  const load = t.mock.fn(async (code) => {
+    if (code === 'MEM' && failing) throw new Error('Quota exhausted.');
+    const result = routeResult(code, ['DFW']);
+    if (code === 'MEM') result.window.year = 2026;
+    return result;
+  });
   const session = createRouteSession({
-    month: 3, onUpdate() {},
-    load: async (code) => {
-      if (code === 'MEM' && failing) throw new Error('Quota exhausted.');
-      const result = routeResult(code, ['DFW']);
-      if (code === 'MEM') result.window.year = 2026;
-      return result;
-    },
+    month: 3, load, onUpdate() {},
   });
   session.setAirports([sea]); await session.activate('SEA');
   session.setAirports([sea, mem]); await session.activate('MEM');
   assert.equal(session.snapshot().destinations.length, 0);
-  assert.match(session.snapshot().message, /Quota exhausted/);
+  assert.equal(session.snapshot().message, 'Load failed');
+  assert.equal(session.snapshot().canRetry, true);
+  assert.match(session.snapshot().errorDetails, /MEM: Quota exhausted/);
   failing = false;
-  await session.activate('MEM');
+  await session.retryFailed();
   assert.equal(session.snapshot().states.SEA, 'ready');
   assert.deepEqual(session.snapshot().destinations.map(({ code }) => code), ['DFW']);
   assert.equal(session.snapshot().message, '1 common nonstop destination');
+  assert.equal(session.snapshot().canRetry, false);
+  await session.retryFailed();
+  assert.deepEqual(load.mock.calls.map(({ arguments: [code, month] }) => [code, month]), [['SEA', 3], ['MEM', 3], ['MEM', 3]]);
 });
 
 test('browser API request contains exactly one airport and month, never a year or API key', async (t) => {

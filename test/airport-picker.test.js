@@ -52,10 +52,11 @@ test('search starts at three characters and stays offline; airport changes prese
   ui.type('');
   const month = ui.root.querySelector('#travel-month');
   month.value = '2';
-  ui.root.querySelector('.airport-activate').click();
-  assert.equal(ui.onAirportActivate.mock.calls.length, 2);
-  ui.root.querySelector('.airport-remove').click();
-  assert.equal(ui.onAirportActivate.mock.calls.length, 2);
+  const pillButtons = ui.root.querySelectorAll('#airport-pills button');
+  assert.equal(pillButtons.length, 1);
+  assert.equal(pillButtons[0].textContent, 'LHR×');
+  pillButtons[0].click();
+  assert.equal(ui.onAirportActivate.mock.calls.length, 1);
   assert.deepEqual(ui.onSelectionChange.mock.calls.at(-1).arguments[0], []);
   assert.equal(month.value, '2');
 });

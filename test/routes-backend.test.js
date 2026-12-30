@@ -11,35 +11,43 @@ const handlerWith = (fetchImpl, extra = {}) => createHandler({
   apiKey: 'test-secret', fetchImpl, requestIntervalMs: 0, now: () => new Date('2026-12-29T12:00:00Z'), ...extra,
 });
 
-test('one summary can infer an uncoded destination without mapping seaplane airports', async (t) => {
-  const fetchImpl = t.mock.fn(async () => Response.json({ routes: [
+test('intersects inferred destinations and drops routes unique to either sample', async (t) => {
+  const fetchImpl = t.mock.fn(async (url) => Response.json({ routes: url.endsWith('/2027-03-15') ? [
     routeSummary('', { destination: { name: 'rOaNoKe', location: { lat: 0, lon: 0 } } }),
     routeSummary('', { destination: { name: 'Memphis' } }),
     routeSummary('ORF', { destination: { iata: 'ORF', name: 'Provider airport', location: { lat: 30, lon: -70 } } }),
-    routeSummary('', { destination: { name: 'Norfolk' } }),
     routeSummary('LKE', { destination: { iata: 'LKE', name: 'Lake Union', location: { lat: 47, lon: -122 } } }),
     routeSummary('', { destination: { name: 'Seattle SEAPLANE' } }),
+  ] : [
+    routeSummary('ROA', { destination: { iata: 'ROA' } }),
+    routeSummary('', { destination: { name: 'Norfolk' } }),
+    routeSummary('PDX'),
+    routeSummary('LKE'),
   ] }));
   const response = await handlerWith(fetchImpl)(event());
   assert.equal(response.statusCode, 200);
   const data = JSON.parse(response.body);
-  assert.deepEqual(data.destinations.map(({ code }) => code), ['MEM', 'ORF', 'ROA']);
-  assert.deepEqual(data.destinations[2].coordinates, findAirport('ROA').coordinates);
-  assert.equal(data.destinations[2].name, findAirport('ROA').name);
-  assert.deepEqual(data.destinations[1].coordinates, [30, -70]);
-  assert.equal(data.destinations[1].name, 'Provider airport');
+  assert.deepEqual(data.destinations.map(({ code }) => code), ['ORF', 'ROA']);
+  assert.deepEqual(data.destinations[1].coordinates, findAirport('ROA').coordinates);
+  assert.equal(data.destinations[1].name, findAirport('ROA').name);
+  assert.deepEqual(data.destinations[0].coordinates, [30, -70]);
+  assert.equal(data.destinations[0].name, 'Provider airport');
   assert.equal(data.unmappedRoutes, 0);
-  assert.equal(fetchImpl.mock.calls.length, 1);
+  assert.equal(fetchImpl.mock.calls.length, 2);
 });
 
-test('each origin invocation makes one summary call, deduplicates destinations, and allows edge caching', async (t) => {
+test('future lookups sample 14 days earlier, deduplicate operators, and allow edge caching', async (t) => {
   const fetchImpl = t.mock.fn(async (url, options) => {
-    assert.equal(url, 'https://api.aerodatabox.com/airports/iata/SEA/stats/routes/daily/2027-03-15');
     assert.equal(options.headers['X-Api-Key'], 'test-secret');
     assert.equal(options.redirect, 'error');
+    if (url.endsWith('/2027-03-01')) return Response.json({ routes: [
+      routeSummary('LHR', { operators: [{ name: 'Another airline', iata: 'A1' }] }),
+      routeSummary('ROA'),
+    ] });
+    assert.equal(url, 'https://api.aerodatabox.com/airports/iata/SEA/stats/routes/daily/2027-03-15');
     return Response.json({ routes: [
       routeSummary('LHR'), routeSummary('LHR', { operators: [
-        { name: 'Test airline', iata: ' zz ' }, { name: 'Another airline', iata: 'A1' }, null,
+        { name: 'Test airline', iata: ' zz ' }, null,
       ] }),
       routeSummary('ROA', { destination: { iata: 'ROA' } }),
       routeSummary('XNA', { averageDailyFlights: 0 }), routeSummary('SEA'),
@@ -66,32 +74,34 @@ test('each origin invocation makes one summary call, deduplicates destinations, 
   assert.equal(data.window.dateLocal, '2027-03-15');
   assert.equal(data.window.fromDate, '2027-03-08');
   assert.equal(data.window.toDate, '2027-03-14');
-  assert.equal(fetchImpl.mock.calls.length, 1);
+  assert.deepEqual(data.sampleDates, ['2027-03-15', '2027-03-01']);
+  assert.deepEqual(fetchImpl.mock.calls.map(({ arguments: [url] }) => url), data.sampleDates.map(
+    (date) => `https://api.aerodatabox.com/airports/iata/SEA/stats/routes/daily/${date}`,
+  ));
   assert.ok(!response.body.includes('test-secret'));
   await handler(event());
-  assert.equal(fetchImpl.mock.calls.length, 2);
+  assert.equal(fetchImpl.mock.calls.length, 4);
 });
 
-test('historical queries and empty summaries never trigger a second date or fallback lookup', async (t) => {
+test('historical lookups sample 14 days later; an empty comparison produces cacheable empty results', async (t) => {
   for (const status of [200, 204]) {
     const fetchImpl = t.mock.fn(async (url) => {
-      assert.equal(url, 'https://api.aerodatabox.com/airports/iata/MEM/stats/routes/daily/2026-07-15');
+      if (url.endsWith('/2026-08-15')) return Response.json({ routes: [
+        routeSummary('FCO', { operators: [{ name: 'ITA Airways', iata: 'AZ' }], averageDailyFlights: 1 / 7 }),
+      ] });
+      assert.equal(url, 'https://api.aerodatabox.com/airports/iata/MEM/stats/routes/daily/2026-08-29');
       return status === 204 ? new Response(null, { status }) : Response.json({ routes: [] });
     });
-    const response = await handlerWith(fetchImpl)(event('MEM', 'month=7'));
+    const response = await handlerWith(fetchImpl)(event('MEM', 'month=8'));
     assert.equal(response.statusCode, 200);
     assert.equal(response.headers['Cache-Control'], 'public, max-age=0, s-maxage=604800, stale-if-error=0');
     const data = JSON.parse(response.body);
-    assert.equal(data.window.dateLocal, '2026-07-15');
+    assert.equal(data.window.dateLocal, '2026-08-15');
     assert.equal(data.window.period, 'historical');
+    assert.deepEqual(data.sampleDates, ['2026-08-15', '2026-08-29']);
     assert.deepEqual(data.destinations, []);
-    assert.equal(fetchImpl.mock.calls.length, 1);
+    assert.deepEqual(fetchImpl.mock.calls.map(({ arguments: [url] }) => url.split('/').at(-1)), data.sampleDates);
   }
-  const fetchImpl = t.mock.fn(async () => Response.json({ routes: [routeSummary('ZZZ', { destination: { iata: 'ZZZ' } })] }));
-  const data = JSON.parse((await handlerWith(fetchImpl)(event())).body);
-  assert.deepEqual(data.destinations, []);
-  assert.equal(data.unmappedRoutes, 1);
-  assert.equal(fetchImpl.mock.calls.length, 1);
 });
 
 test('passenger route filtering requires IATA and exempts only allowlisted operators from the strict threshold', async (t) => {
@@ -119,7 +129,7 @@ test('passenger route filtering requires IATA and exempts only allowlisted opera
     ['BOS', ['9K']], ['DEN', ['1I']], ['SMF', ['AS']],
   ]);
   assert.equal(unmappedRoutes, 0);
-  assert.equal(fetchImpl.mock.calls.length, 1);
+  assert.equal(fetchImpl.mock.calls.length, 2);
 });
 
 test('rejects missing/multiple/invalid months, years, invalid airports and wrong methods before API access', async (t) => {
@@ -134,7 +144,7 @@ test('rejects missing/multiple/invalid months, years, invalid airports and wrong
   assert.equal(fetchImpl.mock.calls.length, 0);
 });
 
-test('provider failures and malformed summaries make one call, never retry, and never leak credentials', async (t) => {
+test('provider failures and malformed summaries never retry or leak credentials', async (t) => {
   for (const status of [401, 403, 404, 429, 500]) {
     const fetchImpl = t.mock.fn(async () => new Response('test-secret', { status }));
     const response = await handlerWith(fetchImpl)(event());
@@ -142,18 +152,28 @@ test('provider failures and malformed summaries make one call, never retry, and 
     assert.equal(response.headers['Cache-Control'], 'no-store');
     assert.ok(!response.body.includes('test-secret'));
     assert.equal(JSON.parse(response.body).destinations, undefined);
-    assert.equal(fetchImpl.mock.calls.length, 1);
+    assert.equal(fetchImpl.mock.calls.length, 2);
   }
   for (const body of [{ departures: [] }, { routes: null }, { routes: {} }, { routes: [null] }, { routes: [routeSummary('LHR', { averageDailyFlights: -1 })] }]) {
     const fetchImpl = t.mock.fn(async () => Response.json(body));
     assert.equal((await handlerWith(fetchImpl)(event())).statusCode, 502);
-    assert.equal(fetchImpl.mock.calls.length, 1);
+    assert.equal(fetchImpl.mock.calls.length, 2);
   }
   const networkFailure = t.mock.fn(async () => { throw new Error('test-secret'); });
   const failure = await handlerWith(networkFailure)(event());
   assert.equal(failure.statusCode, 502);
   assert.ok(!failure.body.includes('test-secret'));
-  assert.equal(networkFailure.mock.calls.length, 1);
+  assert.equal(networkFailure.mock.calls.length, 2);
+});
+
+test('a successful first week is not cached or shown when the other week fails', async (t) => {
+  const fetchImpl = t.mock.fn(async (url) => url.endsWith('/2027-03-15')
+    ? Response.json({ routes: [routeSummary('LHR')] }) : new Response(null, { status: 503 }));
+  const response = await handlerWith(fetchImpl)(event());
+  assert.equal(response.statusCode, 502);
+  assert.equal(response.headers['Cache-Control'], 'no-store');
+  assert.equal(JSON.parse(response.body).destinations, undefined);
+  assert.equal(fetchImpl.mock.calls.length, 2);
 });
 
 test('cancellation prevents follow-up calls, including before an upstream request starts', async (t) => {

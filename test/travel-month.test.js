@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Window } from 'happy-dom';
 import { initMonthPicker } from '../src/travelMonth.js';
-import { resolveTravelMonth } from '../server/travelMonth.js';
+import { pairedSampleDate, resolveTravelMonth } from '../server/travelMonth.js';
 
 test('months resolve across year-end to one representative query date and the preceding week', () => {
   const now = new Date('2026-12-29T12:00:00Z');
@@ -27,6 +27,13 @@ test('a boundary month clamps the representative day without querying exactly 18
   assert.equal(Date.parse(sample.dateLocal) - Date.UTC(2026, 2, 15), 179 * 86_400_000);
 });
 
+test('paired dates shift 14 days toward the present across month and year boundaries', () => {
+  const now = new Date('2026-12-29T12:00:00Z');
+  assert.equal(pairedSampleDate('2027-01-02', now), '2026-12-19');
+  assert.equal(pairedSampleDate('2026-12-20', now), '2027-01-03');
+  assert.equal(pairedSampleDate('2026-12-29', now), '2026-12-15');
+});
+
 test('every month gets a query date strictly within 180 days, through leap years and DST transitions', () => {
   const dayMs = 86_400_000;
   for (const year of [2024, 2026]) {
@@ -44,6 +51,9 @@ test('every month gets a query date strictly within 180 days, through leap years
         assert.equal(new Date(queryDate).getUTCFullYear(), window.year);
         assert.equal(queryDate - start, 7 * dayMs);
         assert.equal(queryDate - end, dayMs);
+        const paired = Date.parse(pairedSampleDate(window.dateLocal, now));
+        assert.equal(Math.abs(paired - queryDate), 14 * dayMs);
+        assert.ok(paired - 7 * dayMs > today - 180 * dayMs && paired < today + 180 * dayMs);
       }
     }
   }

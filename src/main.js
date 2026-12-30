@@ -25,6 +25,8 @@ const monthSelect = document.querySelector('#travel-month');
 const getMonth = initMonthPicker(monthSelect);
 const colorFor = createOriginColors();
 const routeStatus = document.querySelector('#route-status');
+const routeStatusMessage = document.querySelector('#route-status-message');
+const retryButton = document.querySelector('#route-retry');
 const mapContainer = document.querySelector('#map');
 const controls = document.querySelector('.controls');
 // The selected-airport row can appear, disappear, or wrap status text.
@@ -41,14 +43,15 @@ const session = createRouteSession({
 	month: getMonth(),
 	onUpdate(state) {
 		updateMap(state);
-		routeStatus.textContent = state.message;
+		routeStatusMessage.textContent = state.message;
+		routeStatusMessage.title = state.errorDetails;
 		routeStatus.hidden = !state.message;
-		routeStatus.classList.toggle('is-loading', state.busy);
-		for (const button of document.querySelectorAll('.airport-activate')) {
-			button.setAttribute('aria-busy', String(state.states[button.dataset.code] === 'loading'));
-		}
+		routeStatus.classList.toggle('is-loading', state.busy && !state.canRetry);
+		routeStatus.classList.toggle('is-ready', state.ready);
+		retryButton.hidden = !state.canRetry;
 	},
 });
+retryButton.addEventListener('click', () => session.retryFailed());
 initAirportPicker({
 	colorFor,
 	onSelectionChange: session.setAirports,

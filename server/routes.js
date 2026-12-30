@@ -2,7 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { findAirport, isSeaplaneDestination } from '../src/airports.js';
 import { findAirportByMunicipality } from './municipalityLookup.js';
 import { scheduledPassengerAirlines } from './passengerAirlines.js';
-import { resolveTravelMonth } from './travelMonth.js';
+import { pairedSampleDate, resolveTravelMonth } from './travelMonth.js';
 
 export const AERODATABOX_URL = 'https://api.aerodatabox.com';
 
@@ -46,6 +46,44 @@ function normalizeOperators(operators) {
   return [...unique.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+function normalizeSample(routes, origin, originCoordinates) {
+  const destinations = new Map();
+  const unmappedDestinations = [];
+  for (const route of routes) {
+    if (!Number.isFinite(route?.averageDailyFlights) || route.averageDailyFlights < 0) {
+      throw new RouteError(502, 'Flight service returned an invalid route summary.');
+    }
+    if (route.averageDailyFlights === 0) continue;
+    // Frequency is reported for the whole route, not for each operator.
+    const eligibleOperators = normalizeOperators(Array.isArray(route.operators) ? route.operators : [])
+      .filter(({ iata }) => route.averageDailyFlights > 0.4 || scheduledPassengerAirlines.has(iata));
+    if (!eligibleOperators.length) continue;
+    const airport = route.destination;
+    const iata = typeof airport?.iata === 'string' ? airport.iata.trim().toUpperCase() : '';
+    if (isSeaplaneDestination(iata, airport?.name)) continue;
+    const explicit = /^[A-Z]{3}$/.test(iata);
+    const destination = explicit ? destinationAirport(airport, iata)
+      : findAirportByMunicipality(airport?.name, originCoordinates);
+    if (!destination) {
+      unmappedDestinations.push({
+        iata: iata || null,
+        icao: typeof airport?.icao === 'string' ? airport.icao : null,
+        name: typeof airport?.name === 'string' ? airport.name : null,
+        reason: explicit ? 'No usable coordinates in the response or catalog' : 'Missing or invalid IATA code',
+      });
+      continue;
+    }
+    if (destination.code === origin) continue;
+    const previous = destinations.get(destination.code);
+    destinations.set(destination.code, {
+      airport: !explicit && previous?.explicit ? previous.airport : destination,
+      explicit: explicit || (previous?.explicit ?? false),
+      operators: normalizeOperators([...(previous?.operators ?? []), ...eligibleOperators]),
+    });
+  }
+  return { destinations, unmappedDestinations };
+}
+
 export function createRouteLookup({ apiKey, fetchImpl, now, timeoutMs, routeTimeoutMs, requestIntervalMs }) {
   // Shared across route requests handled by this process. This limits request
   // starts, not responses, and stores no route data. No retries or caching.
@@ -85,62 +123,38 @@ export function createRouteLookup({ apiKey, fetchImpl, now, timeoutMs, routeTime
   }
 
   return async (code, month, clientSignal) => {
-    const window = resolveTravelMonth(month, now());
+    const today = now();
+    const window = resolveTravelMonth(month, today);
+    const sampleDates = [window.dateLocal, pairedSampleDate(window.dateLocal, today)];
     const signal = AbortSignal.any([AbortSignal.timeout(routeTimeoutMs), ...(clientSignal ? [clientSignal] : [])]);
+    const pair = new AbortController();
+    const pairSignal = AbortSignal.any([signal, pair.signal]);
     const originCoordinates = findAirport(code)?.coordinates;
-    const destinations = new Map();
-    const explicitCodes = new Set();
-    const unmappedDestinations = [];
     try {
-      // Exactly one provider request. Empty/partial results must not trigger a
-      // month scan, airport metadata lookup, retry, or another sample date.
-      const routes = await fetchRouteSummary(`/airports/iata/${code}/stats/routes/daily/${window.dateLocal}`, signal);
+      // Both weeks are required. Share the existing request throttle and deadline.
+      const [primary, comparison] = await Promise.all(sampleDates.map(async (date) => {
+        const routes = await fetchRouteSummary(`/airports/iata/${code}/stats/routes/daily/${date}`, pairSignal);
+        return normalizeSample(routes, code, originCoordinates);
+      }));
       signal.throwIfAborted();
-      for (const route of routes) {
-        if (!Number.isFinite(route?.averageDailyFlights) || route.averageDailyFlights < 0) {
-          throw new RouteError(502, 'Flight service returned an invalid route summary.');
-        }
-        if (route.averageDailyFlights === 0) continue;
-        // Frequency is reported for the whole route, not for each operator.
-        // At low frequencies only allowlisted operators provide evidence of service.
-        const eligibleOperators = normalizeOperators(Array.isArray(route.operators) ? route.operators : [])
-          .filter(({ iata }) => route.averageDailyFlights > 0.4 || scheduledPassengerAirlines.has(iata));
-        if (!eligibleOperators.length) continue;
-        const airport = route.destination;
-        const iata = typeof airport?.iata === 'string' ? airport.iata.trim().toUpperCase() : '';
-        if (isSeaplaneDestination(iata, airport?.name)) continue;
-        const validIata = /^[A-Z]{3}$/.test(iata);
-        const destination = validIata ? destinationAirport(airport, iata)
-          : findAirportByMunicipality(airport?.name, originCoordinates);
-        if (!destination) {
-          unmappedDestinations.push({
-            iata: iata || null,
-            icao: typeof airport?.icao === 'string' ? airport.icao : null,
-            name: typeof airport?.name === 'string' ? airport.name : null,
-            reason: validIata ? 'No usable coordinates in the response or catalog' : 'Missing or invalid IATA code',
-          });
-          continue;
-        }
-        if (destination.code === code) continue;
-        const previous = destinations.get(destination.code);
-        const operators = normalizeOperators([
-          ...(previous?.operators ?? []),
-          ...eligibleOperators,
-        ]);
-        // A provider-coded destination takes precedence over inferred metadata.
-        const { code: destinationCode, coordinates, name, city } = !validIata && explicitCodes.has(destination.code)
-          ? previous : destination;
-        if (validIata) explicitCodes.add(destinationCode);
-        destinations.set(destinationCode, { code: destinationCode, coordinates, name, city, operators });
+      const destinations = [];
+      for (const [destinationCode, first] of primary.destinations) {
+        const second = comparison.destinations.get(destinationCode);
+        if (!second) continue;
+        const { code, coordinates, name, city } = (first.explicit || !second.explicit ? first : second).airport;
+        destinations.push({ code, coordinates, name, city, operators: normalizeOperators([...first.operators, ...second.operators]) });
       }
+      const unmappedDestinations = [...primary.unmappedDestinations, ...comparison.unmappedDestinations];
+      return {
+        origin: code, month, window, sampleDates, unmappedRoutes: unmappedDestinations.length, unmappedDestinations,
+        destinations: destinations.sort((a, b) => a.code.localeCompare(b.code)),
+      };
     } catch (error) {
       if (clientSignal?.aborted) throw new RouteError(499, 'Request cancelled.');
       if (signal.aborted) throw new RouteError(504, 'Flight lookup timed out. Click the airport to try again.');
       throw error;
+    } finally {
+      pair.abort();
     }
-    return {
-      origin: code, month, window, unmappedRoutes: unmappedDestinations.length, unmappedDestinations,
-      destinations: [...destinations.values()].sort((a, b) => a.code.localeCompare(b.code)),
-    };
   };
 }

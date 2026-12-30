@@ -79,29 +79,22 @@ export function initAirportPicker({
       const { code } = airport;
       const item = root.createElement('li');
       item.style.setProperty('--origin-color', colorFor(code));
-      const activate = root.createElement('button');
-      activate.type = 'button';
-      activate.className = 'airport-activate';
-      activate.dataset.code = code;
-      activate.textContent = code;
-      activate.title = `${airport.name} — click to load routes`;
-      activate.setAttribute('aria-label', `Load routes from ${code}`);
-      activate.addEventListener('click', () => onAirportActivate(airport));
       const remove = root.createElement('button');
       remove.type = 'button';
       remove.className = 'airport-remove';
+      remove.title = `Remove ${airport.name}`;
       remove.setAttribute('aria-label', `Remove ${code}${airport.city ? `, ${airport.city}` : ''}`);
       const cross = root.createElement('span');
       cross.setAttribute('aria-hidden', 'true');
       cross.textContent = '×';
-      remove.append(cross);
+      remove.append(code, cross);
       remove.addEventListener('click', () => {
         selected.delete(code);
         renderSelection();
         input.focus();
         if (!input.value) message(`${code} removed.`);
       });
-      item.append(activate, remove);
+      item.append(remove);
       pills.append(item);
     }
     onSelectionChange([...selected.values()]);

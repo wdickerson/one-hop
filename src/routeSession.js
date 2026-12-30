@@ -1,34 +1,46 @@
 import { fetchRoutes } from './routesApi.js';
 import { isSeaplaneDestination } from './airports.js';
+import { metroForAirport } from './metroAirports.js';
 import { months } from './travelMonth.js';
 
 export function commonDestinations(results, origins = []) {
   if (!results.length) return [];
   const originCodes = origins.length ? origins.map(({ code }) => code) : results.map(({ origin }) => origin);
   const routesByOrigin = new Map(results.map(({ origin, destinations }) => [
-    origin, new Map(destinations.map((airport) => [airport.code, airport])),
+    origin, new Map(destinations.filter(({ code, name }) => !isSeaplaneDestination(code, name))
+      .map((airport) => [airport.code, airport])),
   ]));
   if (routesByOrigin.size !== originCodes.length || originCodes.some((code) => !routesByOrigin.has(code))) return [];
-  const candidates = new Map(results.flatMap(({ destinations }) => destinations.map((airport) => [airport.code, airport])));
+  const candidates = new Map([...routesByOrigin.values()].flatMap((routes) => [...routes]));
   // Staying at an origin needs no self-flight, but every other origin must reach it.
   // Prefer the selected origin's metadata so its marker does not move or duplicate.
   if (originCodes.length > 1) for (const airport of origins) candidates.set(airport.code, airport);
-  const common = [];
+  const groups = new Map();
   for (const airport of candidates.values()) {
-    // CloudFront may still serve responses created before the catalog filter shipped.
     if (isSeaplaneDestination(airport.code, airport.name)) continue;
     if (originCodes.length === 1 && airport.code === originCodes[0]) continue;
-    if (!originCodes.every((code) => code === airport.code || routesByOrigin.get(code).has(airport.code))) continue;
-    const { code, name, city, coordinates } = airport;
-    common.push({
-      code, name, city, coordinates,
-      connections: originCodes.map((origin) => ({
-        origin, isLocal: origin === code,
-        operators: origin === code ? [] : routesByOrigin.get(origin).get(code).operators ?? [],
-      })),
-    });
+    const metro = originCodes.length > 1 ? metroForAirport(airport.code) : undefined;
+    const key = metro ? `city:${metro.code}` : `airport:${airport.code}`;
+    if (!groups.has(key)) groups.set(key, { metro, airports: [] });
+    groups.get(key).airports.push(airport);
   }
-  return common;
+
+  return [...groups.values()].flatMap(({ metro, airports }) => {
+    const perOrigin = originCodes.map((origin) => airports.flatMap((airport) => {
+      const isLocal = origin === airport.code;
+      const route = routesByOrigin.get(origin).get(airport.code);
+      if (!isLocal && !route) return [];
+      const connection = { origin, isLocal, operators: isLocal ? [] : route.operators ?? [] };
+      if (metro) connection.arrival = { code: airport.code, name: (isLocal ? airport : route).name, coordinates: airport.coordinates };
+      return [connection];
+    }));
+    if (perOrigin.some((connections) => !connections.length)) return [];
+    const connections = perOrigin.flat();
+    // Two airports in the same city aren't evidence of nonstop service by themselves.
+    if (connections.every(({ isLocal }) => isLocal)) return [];
+    const { code, name, city, coordinates } = metro ?? airports[0];
+    return [metro ? { kind: 'city', code, name, coordinates, connections } : { code, name, city, coordinates, connections }];
+  });
 }
 
 // Responses exist only for the current selected origins/month. Removal, month
@@ -46,14 +58,16 @@ export function createRouteSession({ month, load = fetchRoutes, onUpdate }) {
     const results = ready ? items.map(({ result }) => result) : [];
     const destinations = commonDestinations(results, origins);
     let message = '';
-    if (errors.length) message = errors.map(({ airport, error }) => `${airport.code}: ${error}`).join(' ');
+    if (errors.length) message = 'Load failed';
     else if (loading.length) message = `Loading ${loading.map(({ airport }) => airport.code).join(', ')} routes…`;
     else if (idle.length) message = `Click ${idle.map(({ airport }) => airport.code).join(', ')} to load ${months[month - 1]} routes.`;
     else if (ready) {
       message = `${destinations.length} ${origins.length > 1 ? 'common ' : ''}nonstop destination${destinations.length === 1 ? '' : 's'}`;
     }
     return {
-      origins, destinations, message, month, busy: loading.length > 0,
+      origins, destinations, message, month, ready, busy: loading.length > 0,
+      canRetry: errors.length > 0,
+      errorDetails: errors.map(({ airport, error }) => `${airport.code}: ${error}`).join(' '),
       states: Object.fromEntries(items.map(({ airport, state }) => [airport.code, state])),
     };
   }
@@ -111,11 +125,16 @@ export function createRouteSession({ month, load = fetchRoutes, onUpdate }) {
     } catch (error) {
       if (!current()) return;
       entry.state = 'error';
-      entry.error = error instanceof Error ? error.message : 'Route lookup failed. Click the airport to try again.';
+      entry.error = error instanceof Error ? error.message : 'Route lookup failed.';
     } finally {
       if (current()) { entry.controller = null; emit(); }
     }
   }
 
-  return { setAirports, changeMonth, activate, snapshot };
+  function retryFailed() {
+    const failed = [...entries].filter(([, entry]) => entry.state === 'error');
+    return Promise.all(failed.map(([code]) => activate(code)));
+  }
+
+  return { setAirports, changeMonth, activate, retryFailed, snapshot };
 }

@@ -28,7 +28,7 @@ function normalizeAirport(data, code) {
 }
 
 // Shared by the local server and a future API Gateway / Lambda deployment.
-// CloudFront caches successful route responses; Lambda makes one call on a miss.
+// CloudFront caches successful route responses; Lambda checks two samples on a miss.
 export function createHandler({
   apiKey = process.env.ADB_API_KEY, fetchImpl = fetch, timeoutMs = 8000,
   routeTimeoutMs = 90000, requestIntervalMs = 250, now = () => new Date(),
