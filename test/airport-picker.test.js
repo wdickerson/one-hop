@@ -60,7 +60,7 @@ test('search starts at three characters and stays offline; airport changes prese
   assert.equal(month.value, '2');
 });
 
-test('Escape, arrow keys, blur, and text composition manage the local suggestion', (t) => {
+test('Escape, arrow keys, and blur manage the local suggestion', (t) => {
   const ui = setup(t);
   ui.type('SEA');
   ui.type('LHR');
@@ -72,12 +72,25 @@ test('Escape, arrow keys, blur, and text composition manage the local suggestion
   ui.root.querySelector('#travel-month').focus();
   assert.equal(ui.root.querySelector('#airport-options').hidden, true);
   assert.equal(ui.root.activeElement.id, 'travel-month');
-  ui.input.focus();
-  ui.input.value = 'SEA';
-  ui.input.dispatchEvent(new ui.window.InputEvent('input', { isComposing: true }));
-  assert.equal(ui.input.getAttribute('aria-expanded'), 'false');
+});
+
+test('mobile composition updates suggestions on the third and later characters without Space', (t) => {
+  const search = t.mock.fn(searchAirports);
+  const ui = setup(t, search);
+  ui.input.dispatchEvent(new ui.window.CompositionEvent('compositionstart'));
+  for (const value of ['L', 'Lo', 'Lon', 'Lond']) {
+    ui.input.value = value;
+    ui.input.dispatchEvent(new ui.window.InputEvent('input', { isComposing: true, inputType: 'insertCompositionText' }));
+    assert.equal(ui.input.getAttribute('aria-expanded'), value.length >= 3 ? 'true' : 'false');
+  }
+  assert.deepEqual(search.mock.calls.map(({ arguments: [query] }) => query), ['Lon', 'Lond']);
+  const imeEnter = new ui.window.KeyboardEvent('keydown', { key: 'Enter', isComposing: true, cancelable: true });
+  ui.input.dispatchEvent(imeEnter);
+  assert.equal(imeEnter.defaultPrevented, false);
+  assert.equal(ui.onAirportActivate.mock.calls.length, 0);
   ui.input.dispatchEvent(new ui.window.CompositionEvent('compositionend'));
-  assert.match(ui.root.querySelector('#airport-options').textContent, /SEA/);
+  ui.key('Enter');
+  assert.equal(ui.onAirportActivate.mock.calls.length, 1);
 });
 
 test('no matches do not trigger lookup; clicking the second result selects that airport', (t) => {

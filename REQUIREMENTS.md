@@ -168,3 +168,29 @@ On a cache hit, return the result without calling API Gateway, Lambda, or AeroDa
 Set the CloudFront TTL to seven days (604,800 seconds) for successful responses, including empty results. Do not cache errors or serve expired results.
 
 Do not add DynamoDB or any other cache service.
+
+## Version 18
+
+Improve/simplify the layout:
+
+Remove the One Hop / About section. Instead, include two additions in the footer overlay. So, it should be "[Logo] About OneHop | Created by William Dickerson [Social logos] | littleapp.io". Move the footer overlay to the far bottom left, and move the zoom controls to the far top right. This should minimize rearranging for small screens.
+
+## Version 19
+
+On a narrow screen (under 660px), hide "Created by William Dickerson [social logos] |" from the footer overlay. Instead, only on a narrow screen, add "Created by William Dickerson [social logos]" to the bottom center of the about popup.
+
+## Version 20
+
+Make sure the Footer Overlay doesn't "jump up" when the screen is narrow. There should not need to be anything special at 790 px now.
+
+Make "About OneHop" and "littleapp.io" links use consistent styling, and they shouldn't change for "visited"
+
+Make the zoom controls have styling consistent with the input area, and consistent with the footer overlay (consider color, corner radius, shadow, etc. Footer overlay should stay intentionally more subtle and flatter.
+
+## Version 21
+
+Ensure that search works on mobile as soon as the third (and subsequent) character is entered.
+
+## Version 22
+
+Do not zoom out to full zoom-out when an airport is slected. Zoom out to show more of the destinations, but only zoom out partially, even if not all destinations are immediately shown.

@@ -119,7 +119,9 @@ export function initAirportPicker({
     onAirportActivate(airport);
   }
 
-  input.addEventListener('input', (event) => event.isComposing ? dismiss() : updateSuggestion());
+  // Some mobile keyboards keep a word in composition until Space is pressed.
+  // Search the visible input as it changes, but let the IME handle Enter below.
+  input.addEventListener('input', updateSuggestion);
   input.addEventListener('compositionend', updateSuggestion);
   input.addEventListener('focus', updateSuggestion);
   input.addEventListener('blur', dismiss);

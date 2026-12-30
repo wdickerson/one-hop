@@ -7,7 +7,9 @@ import { initMonthPicker } from './travelMonth.js';
 import { createRouteSession } from './routeSession.js';
 import { createOriginColors } from './routeGeometry.js';
 
-for (const [id, { icon: [width, height, , , pathData] }] of [['credit-github', faGithub], ['credit-linkedin', faLinkedin]]) {
+const creditIcons = { github: faGithub, linkedin: faLinkedin };
+for (const link of document.querySelectorAll('[data-credit-icon]')) {
+	const { icon: [width, height, , , pathData] } = creditIcons[link.dataset.creditIcon];
 	const ns = 'http://www.w3.org/2000/svg';
 	const svg = document.createElementNS(ns, 'svg');
 	svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
@@ -16,7 +18,7 @@ for (const [id, { icon: [width, height, , , pathData] }] of [['credit-github', f
 	path.setAttribute('fill', 'currentColor');
 	path.setAttribute('d', pathData);
 	svg.append(path);
-	document.getElementById(id).append(svg);
+	link.append(svg);
 }
 
 const monthSelect = document.querySelector('#travel-month');

@@ -37,10 +37,13 @@ function destinationPopup(airport, colorFor) {
 
 const popupOptions = { className: 'route-popup', minWidth: 135, maxWidth: 215, autoPanPaddingTopLeft: [12, 100] };
 const destinationIcon = L.divIcon({ className: 'destination-marker', iconSize: [14, 14] });
+const overviewZoom = 3;
+const paddingTopLeft = L.point(28, 118);
+const paddingBottomRight = L.point(28, 38);
 
 export function createAirportMap(container, { colorFor = () => '#2563eb', onOriginClick = () => {} } = {}) {
   const map = L.map(container, { minZoom: 0, zoomControl: false });
-  L.control.zoom({ position: 'bottomleft' }).addTo(map);
+  L.control.zoom({ position: 'topright' }).addTo(map);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -50,10 +53,22 @@ export function createAirportMap(container, { colorFor = () => '#2563eb', onOrig
   const routes = L.layerGroup().addTo(map);
   const destinationMarkers = L.layerGroup().addTo(map);
   let lastBounds = '';
-  const reset = () => map.setView([25, -25], 3, { animate: false });
-  const fit = (bounds) => map.fitBounds(bounds, {
-    paddingTopLeft: [28, 118], paddingBottomRight: [28, 38], maxZoom: 7, animate: false,
-  });
+  const reset = () => map.setView([25, -25], overviewZoom, { animate: false });
+  const fit = (bounds, originBounds) => {
+    const fitZoom = map.getBoundsZoom(bounds, false, paddingTopLeft.add(paddingBottomRight));
+    if (fitZoom >= overviewZoom) {
+      map.fitBounds(bounds, { paddingTopLeft, paddingBottomRight, maxZoom: 7, animate: false });
+      return;
+    }
+
+    // Don't let distant destinations pull the initial view away from the origins.
+    // Cap only automatic zoom-out; manual zoom still works over the full range.
+    const focus = originBounds.isValid() ? originBounds : bounds;
+    const center = map.project(focus.getNorthEast(), overviewZoom)
+      .add(map.project(focus.getSouthWest(), overviewZoom)).divideBy(2)
+      .add(paddingBottomRight.subtract(paddingTopLeft).divideBy(2));
+    map.setView(map.unproject(center, overviewZoom), overviewZoom, { animate: false });
+  };
   reset();
 
   return ({ origins, destinations }) => {
@@ -69,6 +84,7 @@ export function createAirportMap(container, { colorFor = () => '#2563eb', onOrig
       }
     }
     const bounds = L.latLngBounds([]);
+    const originBounds = L.latLngBounds([]);
     for (const { code, city, location } of origins) {
       const coordinates = positions.get(code);
       const destination = destinationsByCode.get(code);
@@ -102,6 +118,7 @@ export function createAirportMap(container, { colorFor = () => '#2563eb', onOrig
         }
       }
       bounds.extend(coordinates);
+      originBounds.extend(coordinates);
     }
     for (const airport of destinations) {
       const coordinates = positions.get(airport.code);
@@ -123,7 +140,7 @@ export function createAirportMap(container, { colorFor = () => '#2563eb', onOrig
     }
     const signature = JSON.stringify([...positions]);
     if (signature !== lastBounds) {
-      if (bounds.isValid()) fit(bounds);
+      if (bounds.isValid()) fit(bounds, originBounds);
       else reset();
       lastBounds = signature;
     }
